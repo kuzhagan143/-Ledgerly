@@ -1,0 +1,6 @@
+{
+  "name": "Ledgerly",
+  "description": "Personal finance management app for tracking accounts, transactions, budgets, analytics, savings goals, debts, and investments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
