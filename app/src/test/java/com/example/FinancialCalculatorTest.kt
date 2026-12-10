@@ -90,6 +90,68 @@ class FinancialCalculatorTest {
     fun inrFormatting_usesIndianNumbering() {
         assertEquals("₹1,24,500", Formatters.formatMoney(124500.0, "INR"))
         assertEquals("₹12,45,678", Formatters.formatMoney(1245678.0, "INR"))
+        assertEquals("₹1,24,500.50", Formatters.formatMoney(124500.5, "INR", showDecimals = true))
+        assertEquals("₹13.00", Formatters.formatMoney(12.999, "INR", showDecimals = true))
         assertEquals("₹1.25L", Formatters.formatCompactMoney(125000.0, "INR"))
+        assertEquals("$1,245", Formatters.formatMoney(1245.0, "USD"))
+        assertEquals("2026-12", Formatters.previousMonthKey("2027-01"))
+        assertEquals("2026-02", Formatters.previousMonthKey("2026-03"))
+    }
+
+    @Test
+    fun singlePassCalculator_handlesBudgetsGoalsAndOverBudgetCount() {
+        val now = System.currentTimeMillis()
+        val currMonth = Formatters.currentMonthKey()
+        val prevMonth = Formatters.previousMonthKey(currMonth)
+        val currYear = Formatters.yearKeyFromMillis(now)
+
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            add(java.util.Calendar.MONTH, -1)
+        }
+        val prevMonthMs = cal.timeInMillis
+
+        val accounts = listOf(AccountEntity("a1", "Main", AccountType.SAVINGS.name, openingBalance = 50000.0))
+        val categories = listOf(CategoryEntity("c_food", "Food", CategoryType.EXPENSE.name))
+        val transactions = listOf(
+            TransactionEntity("t1", TransactionType.EXPENSE.name, 4000.0, now, "c_food", "", "a1"),
+            TransactionEntity("t2", TransactionType.EXPENSE.name, 2500.0, prevMonthMs, "c_food", "", "a1")
+        )
+        val budgets = listOf(
+            BudgetEntity("b_m", "c_food", 3000.0, BudgetPeriod.MONTHLY.name, currMonth),
+            BudgetEntity("b_y", "c_food", 50000.0, BudgetPeriod.YEARLY.name, currYear)
+        )
+        val goalContribs = listOf(
+            GoalContributionEntity("gc1", "g1", 5000.0, now, "a1")
+        )
+
+        val snap = FinancialCalculator.calculate(
+            accounts = accounts,
+            categories = categories,
+            transactions = transactions,
+            bills = emptyList(),
+            budgets = budgets,
+            goals = emptyList(),
+            goalContributions = goalContribs,
+            debts = emptyList(),
+            debtPayments = emptyList(),
+            investments = emptyList(),
+            investmentLogs = emptyList(),
+            dateFilter = DateRangeFilter.ALL_TIME,
+            selectedBudgetMonth = currMonth,
+            settings = UserSettings()
+        )
+
+        assertEquals(38500.0, snap.totalBalance, 0.01)
+        assertEquals(1, snap.overBudgetCount)
+        val monthlyStatus = snap.budgetStatuses.first { it.budget.id == "b_m" }
+        assertEquals(4000.0, monthlyStatus.actualSpent, 0.01)
+        assertEquals(2500.0, monthlyStatus.previousMonthSpent, 0.01)
+        assertTrue(monthlyStatus.isOverBudget)
+
+        val yearlyStatus = snap.budgetStatuses.first { it.budget.id == "b_y" }
+        val expectedYearly = if (Formatters.yearKeyFromMillis(prevMonthMs) == currYear) 6500.0 else 4000.0
+        assertEquals(expectedYearly, yearlyStatus.actualSpent, 0.01)
+        assertEquals(prevMonth, Formatters.monthKeyFromMillis(prevMonthMs))
     }
 }

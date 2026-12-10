@@ -1,12 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,25 +16,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.*
 import com.example.domain.Formatters
 import com.example.ui.AppModule
 import com.example.ui.LedgerlyUiState
 import com.example.ui.components.*
-import com.example.ui.theme.DeepEmeraldHeroEnd
-import com.example.ui.theme.DeepEmeraldHeroStart
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
 import java.util.UUID
@@ -57,6 +49,23 @@ fun DashboardScreen(
     val financeColors = LocalFinanceColors.current
     val categoryMap = remember(state.categories) { state.categories.associateBy { it.id } }
     val accountMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
+    val donutSlices = remember(snap.expenseBreakdown) {
+        snap.expenseBreakdown.map {
+            DonutSlice(
+                id = it.category.id,
+                label = it.category.name,
+                value = it.amount,
+                percentage = it.percentage,
+                color = Color(it.category.colorHex)
+            )
+        }
+    }
+    val currMonth = remember { Formatters.currentMonthKey() }
+    val activeBudgets = remember(snap.budgetStatuses, currMonth) {
+        snap.budgetStatuses.filter { it.budget.monthKey == currMonth }.take(4)
+    }
+    val topBills = remember(snap.upcomingBills) { snap.upcomingBills.take(4) }
+    val recentTransactions = remember(state.transactions) { state.transactions.take(6) }
     var showAddBillDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -68,21 +77,13 @@ fun DashboardScreen(
     ) {
         // Date Range Filter Strip
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DateRangeFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = state.dateFilter == filter,
-                        onClick = { onDateFilterChange(filter) },
-                        label = { Text(filter.label) },
-                        modifier = Modifier.testTag("date_filter_${filter.name.lowercase()}")
-                    )
-                }
-            }
+            CompactFilterPillStrip(
+                items = DateRangeFilter.entries,
+                selectedItem = state.dateFilter,
+                label = { it.label },
+                tagForItem = { "date_filter_${it.name.lowercase()}" },
+                onSelect = onDateFilterChange
+            )
         }
 
         // Getting Started Prompt when workspace has no accounts yet
@@ -100,65 +101,70 @@ fun DashboardScreen(
 
         // Net Worth & Balance Editorial Hero Card
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.linearGradient(listOf(DeepEmeraldHeroStart, DeepEmeraldHeroEnd))
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = financeColors.heroStart,
+                border = BorderStroke(0.8.dp, financeColors.cardBorder.copy(alpha = 0.25f))
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_finance_hero_1796827262507),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                Column(
                     modifier = Modifier
-                        .matchParentSize()
-                        .alpha(0.16f)
-                )
-                Column(modifier = Modifier.padding(20.dp)) {
+                        .background(Brush.linearGradient(listOf(financeColors.heroStart, financeColors.heroEnd)))
+                        .padding(20.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "TOTAL NET WORTH",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.78f)
+                                text = "Net worth",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = financeColors.heroMuted
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = Formatters.formatMoney(snap.netWorth, currency),
                                 style = MonoTextStyles.heroAmount,
-                                color = Color.White
+                                color = financeColors.heroOnSurface
                             )
                         }
                         Surface(
-                            color = Color.White.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(12.dp)
+                            color = Color.White.copy(alpha = 0.1f),
+                            shape = CircleShape
                         ) {
-                            Text(
-                                text = "${"%.1f".format(snap.savingsRatePercent)}% saved",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (snap.savingsRatePercent >= 0) financeColors.income else financeColors.expense)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${"%.1f".format(snap.savingsRatePercent)}% saved",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = financeColors.heroOnSurface
+                                )
+                            }
                         }
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        HeroSubMetric("Liquid Balance", Formatters.formatCompactMoney(snap.totalBalance, currency))
-                        HeroSubMetric("Investments", Formatters.formatCompactMoney(snap.totalInvestmentValue, currency))
-                        HeroSubMetric("Debts", Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency))
+                        HeroSubMetric("Cash", Formatters.formatCompactMoney(snap.totalBalance, currency), financeColors.heroOnSurface, financeColors.heroMuted)
+                        HeroSubMetric("Invested", Formatters.formatCompactMoney(snap.totalInvestmentValue, currency), financeColors.heroOnSurface, financeColors.heroMuted)
+                        HeroSubMetric("Debt", Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency), financeColors.heroOnSurface, financeColors.heroMuted)
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -197,7 +203,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     KpiMetricCard(
-                        label = "Total Income",
+                        label = "Income",
                         value = Formatters.formatMoney(snap.totalIncome, currency),
                         icon = Icons.AutoMirrored.Filled.TrendingUp,
                         tint = financeColors.income,
@@ -207,7 +213,7 @@ fun DashboardScreen(
                         onClick = { onNavigate(AppModule.TRANSACTIONS) }
                     )
                     KpiMetricCard(
-                        label = "Total Expenses",
+                        label = "Expenses",
                         value = Formatters.formatMoney(snap.totalExpenses, currency),
                         icon = Icons.AutoMirrored.Filled.TrendingDown,
                         tint = financeColors.expense,
@@ -222,7 +228,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     KpiMetricCard(
-                        label = "Period Savings",
+                        label = "Net savings",
                         value = Formatters.formatMoney(snap.monthlySavings, currency),
                         icon = Icons.Default.Savings,
                         tint = if (snap.monthlySavings >= 0) financeColors.income else financeColors.expense,
@@ -232,14 +238,41 @@ fun DashboardScreen(
                         onClick = { onNavigate(AppModule.ANALYTICS) }
                     )
                     KpiMetricCard(
-                        label = "Account Balance",
+                        label = "Accounts",
                         value = Formatters.formatMoney(snap.totalBalance, currency),
                         icon = Icons.Default.AccountBalance,
                         tint = financeColors.transfer,
                         tintBg = financeColors.transferBg,
-                        subtext = "${state.accounts.size} active accounts",
+                        subtext = "${state.accounts.size} active",
                         modifier = Modifier.weight(1f),
                         onClick = { onNavigate(AppModule.ACCOUNTS) }
+                    )
+                }
+                // Quick 1-tap Wealth Shortcuts
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WealthShortcutPill(
+                        label = "Goals",
+                        value = "${state.goals.size}",
+                        icon = Icons.Default.Flag,
+                        onClick = { onNavigate(AppModule.GOALS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    WealthShortcutPill(
+                        label = "Debts",
+                        value = Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency),
+                        icon = Icons.Default.CreditCard,
+                        onClick = { onNavigate(AppModule.DEBTS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    WealthShortcutPill(
+                        label = "Portfolio",
+                        value = Formatters.formatCompactMoney(snap.totalInvestmentValue, currency),
+                        icon = Icons.AutoMirrored.Filled.TrendingUp,
+                        onClick = { onNavigate(AppModule.INVESTMENTS) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -273,15 +306,7 @@ fun DashboardScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 InteractiveDonutChart(
-                    slices = snap.expenseBreakdown.map {
-                        DonutSlice(
-                            id = it.category.id,
-                            label = it.category.name,
-                            value = it.amount,
-                            percentage = it.percentage,
-                            color = Color(it.category.colorHex)
-                        )
-                    },
+                    slices = donutSlices,
                     totalLabel = "Expenses",
                     currencyCode = currency
                 )
@@ -306,7 +331,7 @@ fun DashboardScreen(
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        snap.upcomingBills.take(4).forEach { bill ->
+                        topBills.forEach { bill ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -345,8 +370,6 @@ fun DashboardScreen(
 
         // Budget Progress Overview
         item {
-            val currMonth = Formatters.currentMonthKey()
-            val activeBudgets = snap.budgetStatuses.filter { it.budget.monthKey == currMonth }.take(4)
             LedgerlyCard {
                 SectionHeader(
                     title = "Budget Progress",
@@ -491,12 +514,11 @@ fun DashboardScreen(
                     onAction = { onNavigate(AppModule.TRANSACTIONS) }
                 )
                 Spacer(Modifier.height(8.dp))
-                val recent = state.transactions.take(6)
-                if (recent.isEmpty()) {
+                if (recentTransactions.isEmpty()) {
                     Text("No transactions recorded yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        recent.forEach { tx ->
+                    Column {
+                        recentTransactions.forEachIndexed { idx, tx ->
                             val cat = categoryMap[tx.categoryId]
                             val acc = accountMap[tx.accountId]
                             val toAcc = accountMap[tx.toAccountId]
@@ -515,13 +537,13 @@ fun DashboardScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { onEditTransaction(tx) }
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CategoryIconBadge(
                                     iconKey = if (tx.txType == TransactionType.TRANSFER) "payments" else (cat?.iconKey ?: "category"),
-                                    colorHex = if (tx.txType == TransactionType.TRANSFER) 0xFF4F46E5 else (cat?.colorHex ?: 0xFF64748B),
-                                    sizeDp = 38
+                                    colorHex = if (tx.txType == TransactionType.TRANSFER) 0xFF1D5B8C else (cat?.colorHex ?: 0xFF5C6560),
+                                    sizeDp = 36
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -546,6 +568,9 @@ fun DashboardScreen(
                                     )
                                 }
                             }
+                            if (idx < recentTransactions.lastIndex) {
+                                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
                     }
                 }
@@ -568,10 +593,33 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun HeroSubMetric(label: String, value: String) {
+private fun HeroSubMetric(label: String, value: String, textColor: Color, labelColor: Color) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.72f))
-        Text(value, style = MonoTextStyles.rowAmount, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor)
+        Text(value, style = MonoTextStyles.rowAmount, color = textColor)
+    }
+}
+
+@Composable
+private fun WealthShortcutPill(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LedgerlyCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = MonoTextStyles.smallNumber, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -584,9 +632,9 @@ private fun HeroQuickPill(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(40.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.16f)
+        modifier = modifier.height(38.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White.copy(alpha = 0.12f)
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,

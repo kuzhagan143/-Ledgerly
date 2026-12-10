@@ -1,6 +1,8 @@
 package com.example.data
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
@@ -76,6 +78,7 @@ enum class DateRangeFilter(val label: String) {
     ALL_TIME("All Time")
 }
 
+@Immutable
 @Entity(tableName = "accounts")
 data class AccountEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -92,7 +95,11 @@ data class AccountEntity(
         get() = AccountType.entries.firstOrNull { it.name == type } ?: AccountType.OTHER
 }
 
-@Entity(tableName = "categories")
+@Immutable
+@Entity(
+    tableName = "categories",
+    indices = [Index(value = ["type", "name"], name = "idx_categories_type_name")]
+)
 data class CategoryEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -111,7 +118,16 @@ data class CategoryEntity(
             .filter { it.isNotEmpty() }
 }
 
-@Entity(tableName = "transactions")
+@Immutable
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["dateMillis", "createdAt"], name = "idx_transactions_date_created"),
+        Index(value = ["categoryId"], name = "idx_transactions_category_id"),
+        Index(value = ["accountId"], name = "idx_transactions_account_id"),
+        Index(value = ["toAccountId"], name = "idx_transactions_to_account_id")
+    ]
+)
 data class TransactionEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val type: String = TransactionType.EXPENSE.name,
@@ -138,7 +154,11 @@ data class TransactionEntity(
         get() = LinkedEntityType.entries.firstOrNull { it.name == linkedEntityType } ?: LinkedEntityType.NONE
 }
 
-@Entity(tableName = "bills")
+@Immutable
+@Entity(
+    tableName = "bills",
+    indices = [Index(value = ["dueDateMillis"], name = "idx_bills_due_date")]
+)
 data class BillEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val title: String,
@@ -150,7 +170,14 @@ data class BillEntity(
     val isPaid: Boolean = false
 )
 
-@Entity(tableName = "budgets")
+@Immutable
+@Entity(
+    tableName = "budgets",
+    indices = [
+        Index(value = ["monthKey"], name = "idx_budgets_month_key"),
+        Index(value = ["categoryId"], name = "idx_budgets_category_id")
+    ]
+)
 data class BudgetEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val categoryId: String,
@@ -162,6 +189,7 @@ data class BudgetEntity(
         get() = BudgetPeriod.entries.firstOrNull { it.name == period } ?: BudgetPeriod.MONTHLY
 }
 
+@Immutable
 @Entity(tableName = "goals")
 data class GoalEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -175,7 +203,11 @@ data class GoalEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "goal_contributions")
+@Immutable
+@Entity(
+    tableName = "goal_contributions",
+    indices = [Index(value = ["goalId"], name = "idx_goal_contributions_goal_id")]
+)
 data class GoalContributionEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val goalId: String,
@@ -185,6 +217,7 @@ data class GoalContributionEntity(
     val note: String = ""
 )
 
+@Immutable
 @Entity(tableName = "debts")
 data class DebtEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -199,7 +232,11 @@ data class DebtEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "debt_payments")
+@Immutable
+@Entity(
+    tableName = "debt_payments",
+    indices = [Index(value = ["debtId"], name = "idx_debt_payments_debt_id")]
+)
 data class DebtPaymentEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val debtId: String,
@@ -209,6 +246,7 @@ data class DebtPaymentEntity(
     val note: String = ""
 )
 
+@Immutable
 @Entity(tableName = "investments")
 data class InvestmentEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -230,7 +268,11 @@ data class InvestmentEntity(
     val roiPercent: Double get() = if (totalInvested > 0.0) (profitLoss / totalInvested) * 100.0 else 0.0
 }
 
-@Entity(tableName = "investment_logs")
+@Immutable
+@Entity(
+    tableName = "investment_logs",
+    indices = [Index(value = ["investmentId"], name = "idx_investment_logs_investment_id")]
+)
 data class InvestmentLogEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val investmentId: String,
@@ -246,6 +288,7 @@ data class InvestmentLogEntity(
         get() = InvestmentAction.entries.firstOrNull { it.name == actionType } ?: InvestmentAction.BUY
 }
 
+@Immutable
 data class UserSettings(
     val userName: String = "My Profile",
     val userEmail: String = "",

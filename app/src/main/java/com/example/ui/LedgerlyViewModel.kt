@@ -1,12 +1,14 @@
 package com.example.ui
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import com.example.domain.FinancialCalculator
 import com.example.domain.FinancialSnapshot
 import com.example.domain.Formatters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -23,6 +25,7 @@ enum class AppModule(val title: String, val breadcrumb: String) {
     SETTINGS("Settings", "Preferences & Data")
 }
 
+@Immutable
 data class LedgerlyUiState(
     val isLoading: Boolean = true,
     val currentModule: AppModule = AppModule.DASHBOARD,
@@ -41,11 +44,7 @@ data class LedgerlyUiState(
     val debtPayments: List<DebtPaymentEntity> = emptyList(),
     val investments: List<InvestmentEntity> = emptyList(),
     val investmentLogs: List<InvestmentLogEntity> = emptyList(),
-    val snapshot: FinancialSnapshot = FinancialCalculator.calculate(
-        emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-        emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-        DateRangeFilter.THIS_MONTH, Formatters.currentMonthKey(), UserSettings()
-    )
+    val snapshot: FinancialSnapshot = FinancialSnapshot.EMPTY
 )
 
 class LedgerlyViewModel(application: Application) : AndroidViewModel(application) {
@@ -80,6 +79,15 @@ class LedgerlyViewModel(application: Application) : AndroidViewModel(application
         val investmentLogs: List<InvestmentLogEntity>
     )
 
+    private data class ComputedSnapshotBundle(
+        val core: CoreDataBundle,
+        val wealth: WealthDataBundle,
+        val settings: UserSettings,
+        val dateFilter: DateRangeFilter,
+        val selectedBudgetMonth: String,
+        val snapshot: FinancialSnapshot
+    )
+
     private val coreFlow = combine(
         repo.accounts,
         repo.categories,
@@ -100,29 +108,14 @@ class LedgerlyViewModel(application: Application) : AndroidViewModel(application
         WealthDataBundle(goals, gcs, debts, dps, invPair.first, invPair.second)
     }
 
-    private val uiControlsFlow = combine(
-        _currentModule,
-        _dateFilter,
-        _selectedBudgetMonth,
-        _isLoading,
-        _isPinUnlocked
-    ) { mod, filter, bMonth, loading, unlocked ->
-        arrayOf<Any>(mod, filter, bMonth, loading, unlocked)
-    }
-
-    val uiState: StateFlow<LedgerlyUiState> = combine(
+    // Runs heavy financial aggregation on Dispatchers.Default and never re-runs on tab navigation
+    private val computedDataFlow: Flow<ComputedSnapshotBundle> = combine(
         coreFlow,
         wealthFlow,
         repo.settings,
-        uiControlsFlow
-    ) { core, wealth, settings, controls ->
-        val mod = controls[0] as AppModule
-        val filter = controls[1] as DateRangeFilter
-        val bMonth = controls[2] as String
-        val loading = controls[3] as Boolean
-        val unlocked = controls[4] as Boolean
-
-        val effectiveUnlocked = if (!settings.pinEnabled || settings.pinCode.isBlank()) true else unlocked
+        _dateFilter,
+        _selectedBudgetMonth
+    ) { core, wealth, settings, filter, bMonth ->
         val snapshot = FinancialCalculator.calculate(
             accounts = core.accounts,
             categories = core.categories,
@@ -139,26 +132,35 @@ class LedgerlyViewModel(application: Application) : AndroidViewModel(application
             selectedBudgetMonth = bMonth,
             settings = settings
         )
+        ComputedSnapshotBundle(core, wealth, settings, filter, bMonth, snapshot)
+    }.flowOn(Dispatchers.Default)
 
+    val uiState: StateFlow<LedgerlyUiState> = combine(
+        computedDataFlow,
+        _currentModule,
+        _isLoading,
+        _isPinUnlocked
+    ) { computed, mod, loading, unlocked ->
+        val effectiveUnlocked = if (!computed.settings.pinEnabled || computed.settings.pinCode.isBlank()) true else unlocked
         LedgerlyUiState(
             isLoading = loading,
             currentModule = mod,
-            dateFilter = filter,
-            selectedBudgetMonth = bMonth,
-            settings = settings,
+            dateFilter = computed.dateFilter,
+            selectedBudgetMonth = computed.selectedBudgetMonth,
+            settings = computed.settings,
             isPinUnlocked = effectiveUnlocked,
-            accounts = core.accounts,
-            categories = core.categories,
-            transactions = core.transactions,
-            bills = core.bills,
-            budgets = core.budgets,
-            goals = wealth.goals,
-            goalContributions = wealth.goalContributions,
-            debts = wealth.debts,
-            debtPayments = wealth.debtPayments,
-            investments = wealth.investments,
-            investmentLogs = wealth.investmentLogs,
-            snapshot = snapshot
+            accounts = computed.core.accounts,
+            categories = computed.core.categories,
+            transactions = computed.core.transactions,
+            bills = computed.core.bills,
+            budgets = computed.core.budgets,
+            goals = computed.wealth.goals,
+            goalContributions = computed.wealth.goalContributions,
+            debts = computed.wealth.debts,
+            debtPayments = computed.wealth.debtPayments,
+            investments = computed.wealth.investments,
+            investmentLogs = computed.wealth.investmentLogs,
+            snapshot = computed.snapshot
         )
     }.stateIn(
         scope = viewModelScope,

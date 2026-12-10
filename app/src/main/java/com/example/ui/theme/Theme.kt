@@ -24,7 +24,12 @@ data class FinanceSemanticColors(
     val transferBg: Color,
     val warning: Color,
     val warningBg: Color,
-    val cardBorder: Color
+    val cardBorder: Color,
+    val heroStart: Color,
+    val heroEnd: Color,
+    val heroOnSurface: Color,
+    val heroMuted: Color,
+    val isDark: Boolean
 )
 
 private val LightFinanceColors = FinanceSemanticColors(
@@ -32,11 +37,16 @@ private val LightFinanceColors = FinanceSemanticColors(
     incomeBg = IncomeBgLight,
     expense = ExpenseCrimsonLight,
     expenseBg = ExpenseBgLight,
-    transfer = TransferIndigoLight,
+    transfer = TransferCobaltLight,
     transferBg = TransferBgLight,
-    warning = WarningAmberLight,
+    warning = WarningOchreLight,
     warningBg = WarningBgLight,
-    cardBorder = SubtleHairlineOutline
+    cardBorder = SoftHairlineVariant,
+    heroStart = HeroInkStart,
+    heroEnd = HeroInkEnd,
+    heroOnSurface = Color(0xFFF7F9F8),
+    heroMuted = Color(0xFFA7B3AD),
+    isDark = false
 )
 
 private val DarkFinanceColors = FinanceSemanticColors(
@@ -44,36 +54,41 @@ private val DarkFinanceColors = FinanceSemanticColors(
     incomeBg = IncomeBgDark,
     expense = ExpenseCrimsonDark,
     expenseBg = ExpenseBgDark,
-    transfer = TransferIndigoDark,
+    transfer = TransferCobaltDark,
     transferBg = TransferBgDark,
-    warning = WarningAmberDark,
+    warning = WarningOchreDark,
     warningBg = WarningBgDark,
-    cardBorder = DarkOutline
+    cardBorder = CarbonOutline,
+    heroStart = HeroDarkModeStart,
+    heroEnd = HeroDarkModeEnd,
+    heroOnSurface = Color(0xFFF2F4F3),
+    heroMuted = Color(0xFF9AA7A0),
+    isDark = true
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
 
 private val LightColors = lightColorScheme(
-    primary = EmeraldPrimary,
-    onPrimary = EmeraldOnPrimary,
-    primaryContainer = EmeraldPrimaryContainer,
-    onPrimaryContainer = EmeraldOnPrimaryContainer,
-    secondary = SlateNavySecondary,
-    onSecondary = SlateOnSecondary,
-    secondaryContainer = SlateSecondaryContainer,
-    onSecondaryContainer = SlateOnSecondaryContainer,
-    tertiary = TealTertiary,
-    onTertiary = TealOnTertiary,
-    tertiaryContainer = TealTertiaryContainer,
-    onTertiaryContainer = TealOnTertiaryContainer,
-    background = AlabasterBackground,
-    onBackground = CharcoalOnBackground,
-    surface = PureWhiteSurface,
-    onSurface = CharcoalOnBackground,
-    surfaceVariant = SurfaceVariantAlabaster,
-    onSurfaceVariant = MutedSlateText,
-    outline = SubtleHairlineOutline,
-    outlineVariant = SubtleOutlineVariant,
+    primary = ForestPrimary,
+    onPrimary = ForestOnPrimary,
+    primaryContainer = ForestPrimaryContainer,
+    onPrimaryContainer = ForestOnPrimaryContainer,
+    secondary = CarbonSecondary,
+    onSecondary = CarbonOnSecondary,
+    secondaryContainer = CarbonSecondaryContainer,
+    onSecondaryContainer = CarbonOnSecondaryContainer,
+    tertiary = SteelTealTertiary,
+    onTertiary = SteelTealOnTertiary,
+    tertiaryContainer = SteelTealTertiaryContainer,
+    onTertiaryContainer = SteelTealOnTertiaryContainer,
+    background = WarmPaperBackground,
+    onBackground = CarbonInkOnBackground,
+    surface = PureCardSurface,
+    onSurface = CarbonInkOnBackground,
+    surfaceVariant = StoneSurfaceVariant,
+    onSurfaceVariant = MutedStoneText,
+    outline = CrispHairlineOutline,
+    outlineVariant = SoftHairlineVariant,
     error = ExpenseCrimsonLight,
     onError = Color.White,
     errorContainer = ExpenseBgLight,
@@ -81,26 +96,26 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = DarkEmeraldPrimary,
-    onPrimary = DarkEmeraldOnPrimary,
-    primaryContainer = DarkEmeraldContainer,
-    onPrimaryContainer = DarkEmeraldOnContainer,
-    secondary = DarkSlateSecondary,
-    onSecondary = DarkOnSecondary,
-    secondaryContainer = DarkSecondaryContainer,
-    onSecondaryContainer = DarkOnSecondaryContainer,
-    tertiary = DarkTealTertiary,
-    onTertiary = DarkOnTertiary,
-    tertiaryContainer = DarkTealContainer,
-    onTertiaryContainer = DarkOnTealContainer,
-    background = ObsidianBackground,
-    onBackground = OffWhiteOnBackground,
-    surface = ObsidianSurface,
-    onSurface = OffWhiteOnBackground,
-    surfaceVariant = ObsidianSurfaceVariant,
-    onSurfaceVariant = DarkMutedText,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
+    primary = DarkMintPrimary,
+    onPrimary = DarkMintOnPrimary,
+    primaryContainer = DarkMintContainer,
+    onPrimaryContainer = DarkMintOnContainer,
+    secondary = DarkAshSecondary,
+    onSecondary = DarkAshOnSecondary,
+    secondaryContainer = DarkAshContainer,
+    onSecondaryContainer = DarkAshOnContainer,
+    tertiary = DarkCyanTertiary,
+    onTertiary = DarkCyanOnTertiary,
+    tertiaryContainer = DarkCyanContainer,
+    onTertiaryContainer = DarkCyanOnContainer,
+    background = CarbonBackground,
+    onBackground = ChalkOnBackground,
+    surface = CarbonSurface,
+    onSurface = ChalkOnBackground,
+    surfaceVariant = CarbonSurfaceVariant,
+    onSurfaceVariant = DarkMutedStoneText,
+    outline = CarbonOutline,
+    outlineVariant = CarbonOutlineVariant,
     error = ExpenseCrimsonDark,
     onError = Color.Black,
     errorContainer = ExpenseBgDark,
@@ -108,11 +123,11 @@ private val DarkColors = darkColorScheme(
 )
 
 val LedgerlyShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable

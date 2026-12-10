@@ -3,7 +3,9 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,9 +40,9 @@ fun LedgerlyCard(
         Card(
             onClick = onClick,
             modifier = modifier,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            border = BorderStroke(1.dp, borderColor),
+            border = BorderStroke(0.8.dp, borderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -48,9 +50,9 @@ fun LedgerlyCard(
     } else {
         Card(
             modifier = modifier,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            border = BorderStroke(1.dp, borderColor),
+            border = BorderStroke(0.8.dp, borderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -88,6 +90,42 @@ fun SectionHeader(
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+fun <T> CompactFilterPillStrip(
+    items: List<T>,
+    selectedItem: T,
+    label: (T) -> String,
+    tagForItem: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        items.forEach { item ->
+            val selected = item == selectedItem
+            Surface(
+                onClick = { onSelect(item) },
+                shape = CircleShape,
+                color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface,
+                border = if (selected) null else BorderStroke(0.8.dp, LocalFinanceColors.current.cardBorder),
+                modifier = Modifier.testTag(tagForItem(item))
+            ) {
+                Text(
+                    text = label(item),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
             }
         }
     }
@@ -297,9 +335,9 @@ val categoryIconChoices: List<Pair<String, ImageVector>> = listOf(
 )
 
 val swatchColorChoices: List<Long> = listOf(
-    0xFF057A55, 0xFF0D9488, 0xFF0284C7, 0xFF2563EB, 0xFF4F46E5,
-    0xFF7C3AED, 0xFF9333EA, 0xFFDB2777, 0xFFE11D48, 0xFFEA580C,
-    0xFFD97706, 0xFF16A34A, 0xFF64748B
+    0xFF0C5E44, 0xFF0F766E, 0xFF0E7490, 0xFF1D5B8C, 0xFF0284C7,
+    0xFFB45309, 0xFFD97706, 0xFFEA580C, 0xFFC8333A, 0xFFBE185D,
+    0xFF15803D, 0xFF334155, 0xFF5C6560
 )
 
 fun iconForKey(key: String): ImageVector =
@@ -337,8 +375,8 @@ fun CategoryIconBadge(
     Box(
         modifier = Modifier
             .size(sizeDp.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(tint.copy(alpha = 0.14f)),
+            .clip(RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(

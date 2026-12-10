@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,20 +15,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -36,13 +38,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.example.R
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.domain.Formatters
 import com.example.ui.components.*
 import com.example.ui.screens.*
 import com.example.ui.theme.LedgerlyTheme
+import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,7 +60,7 @@ private val bottomBarModules = listOf(
 
 private fun iconForModule(module: AppModule): ImageVector = when (module) {
     AppModule.DASHBOARD -> Icons.Default.Dashboard
-    AppModule.TRANSACTIONS -> Icons.Default.ReceiptLong
+    AppModule.TRANSACTIONS -> Icons.AutoMirrored.Filled.ReceiptLong
     AppModule.ACCOUNTS -> Icons.Default.AccountBalanceWallet
     AppModule.BUDGET -> Icons.Default.PieChart
     AppModule.ANALYTICS -> Icons.AutoMirrored.Filled.ShowChart
@@ -207,6 +209,7 @@ private fun MainWorkspaceShell(
 ) {
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val tabStateHolder = rememberSaveableStateHolder()
     var showSearchSheet by remember { mutableStateOf(false) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showProfileMenu by remember { mutableStateOf(false) }
@@ -265,9 +268,24 @@ private fun MainWorkspaceShell(
 
                     Spacer(Modifier.height(6.dp))
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                    AppModule.entries.forEach { mod ->
+                    val coreModules = listOf(
+                        AppModule.DASHBOARD, AppModule.TRANSACTIONS, AppModule.ACCOUNTS,
+                        AppModule.BUDGET, AppModule.ANALYTICS
+                    )
+                    val wealthModules = listOf(
+                        AppModule.GOALS, AppModule.DEBTS, AppModule.INVESTMENTS,
+                        AppModule.CATEGORIES, AppModule.SETTINGS
+                    )
+
+                    Text(
+                        "Workspace",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                    )
+                    coreModules.forEach { mod ->
                         NavigationDrawerItem(
                             label = { Text(mod.title) },
                             selected = state.currentModule == mod,
@@ -277,15 +295,37 @@ private fun MainWorkspaceShell(
                             },
                             icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
                             badge = {
-                                if (mod == AppModule.BUDGET) {
-                                    val over = state.snapshot.budgetStatuses.count {
-                                        it.budget.monthKey == Formatters.currentMonthKey() && it.isOverBudget
-                                    }
-                                    if (over > 0) {
-                                        Badge { Text("$over") }
-                                    }
+                                if (mod == AppModule.BUDGET && state.snapshot.overBudgetCount > 0) {
+                                    Badge { Text("${state.snapshot.overBudgetCount}") }
                                 }
                             },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                                .testTag("drawer_nav_${mod.name.lowercase()}")
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        "Wealth & Tools",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                    )
+                    wealthModules.forEach { mod ->
+                        NavigationDrawerItem(
+                            label = { Text(mod.title) },
+                            selected = state.currentModule == mod,
+                            onClick = {
+                                viewModel.selectModule(mod)
+                                if (!isExpanded) scope.launch { drawerState.close() }
+                            },
+                            icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 2.dp)
                                 .testTag("drawer_nav_${mod.name.lowercase()}")
@@ -312,20 +352,12 @@ private fun MainWorkspaceShell(
                             }
                         },
                         title = {
-                            Column {
-                                Text(
-                                    state.currentModule.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    "Ledgerly › ${state.currentModule.breadcrumb}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                text = if (state.currentModule == AppModule.DASHBOARD) "Ledgerly" else state.currentModule.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         },
                         actions = {
                             IconButton(
@@ -419,43 +451,59 @@ private fun MainWorkspaceShell(
                 },
                 bottomBar = {
                     if (!isExpanded) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp
-                        ) {
-                            bottomBarModules.forEach { mod ->
-                                val selected = state.currentModule == mod
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectModule(mod) },
-                                    icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
-                                    label = {
-                                        Text(
-                                            text = if (mod == AppModule.TRANSACTIONS) "Ledger" else mod.title,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("bottom_nav_${mod.name.lowercase()}")
-                                )
+                        Column {
+                            HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                bottomBarModules.forEach { mod ->
+                                    val selected = state.currentModule == mod
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { viewModel.selectModule(mod) },
+                                        icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
+                                        label = {
+                                            Text(
+                                                text = when (mod) {
+                                                    AppModule.DASHBOARD -> "Home"
+                                                    AppModule.TRANSACTIONS -> "Ledger"
+                                                    else -> mod.title
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        modifier = Modifier.testTag("bottom_nav_${mod.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
                     }
                 },
                 floatingActionButton = {
                     if (state.currentModule in listOf(AppModule.DASHBOARD, AppModule.TRANSACTIONS)) {
-                        ExtendedFloatingActionButton(
+                        FloatingActionButton(
                             onClick = {
                                 editingTx = null
                                 quickTxInitialType = TransactionType.EXPENSE
                                 showTxSheet = true
                             },
-                            icon = { Icon(Icons.Default.Add, contentDescription = "Add Transaction") },
-                            text = { Text("Add") },
+                            shape = RoundedCornerShape(16.dp),
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
                             modifier = Modifier.testTag("quick_add_fab")
-                        )
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                        }
                     }
                 }
             ) { innerPadding ->
@@ -469,104 +517,106 @@ private fun MainWorkspaceShell(
                         .fillMaxSize()
                         .widthIn(max = 840.dp)
 
-                    when (state.currentModule) {
-                        AppModule.DASHBOARD -> DashboardScreen(
-                            state = state,
-                            onDateFilterChange = viewModel::setDateFilter,
-                            onNavigate = viewModel::selectModule,
-                            onQuickAddTransaction = { type ->
-                                editingTx = null
-                                quickTxInitialType = type
-                                showTxSheet = true
-                            },
-                            onEditTransaction = { tx ->
-                                editingTx = tx
-                                quickTxInitialType = tx.txType
-                                showTxSheet = true
-                            },
-                            onPayBill = viewModel::payBill,
-                            onSaveBill = viewModel::saveBill,
-                            modifier = contentMod
-                        )
-                        AppModule.TRANSACTIONS -> TransactionsScreen(
-                            state = state,
-                            onAddTransaction = {
-                                editingTx = null
-                                quickTxInitialType = TransactionType.EXPENSE
-                                showTxSheet = true
-                            },
-                            onEditTransaction = { tx ->
-                                editingTx = tx
-                                quickTxInitialType = tx.txType
-                                showTxSheet = true
-                            },
-                            onDeleteTransaction = viewModel::deleteTransaction,
-                            onExportCsv = onExportCsv,
-                            onImportCsv = onImportCsv,
-                            modifier = contentMod
-                        )
-                        AppModule.ACCOUNTS -> AccountsScreen(
-                            state = state,
-                            onSaveAccount = viewModel::saveAccount,
-                            onDeleteAccount = viewModel::deleteAccount,
-                            onTransferFunds = {
-                                editingTx = null
-                                quickTxInitialType = TransactionType.TRANSFER
-                                showTxSheet = true
-                            },
-                            modifier = contentMod
-                        )
-                        AppModule.BUDGET -> BudgetScreen(
-                            state = state,
-                            onSelectMonth = viewModel::setBudgetMonth,
-                            onSaveBudget = viewModel::saveBudget,
-                            onDeleteBudget = viewModel::deleteBudget,
-                            modifier = contentMod
-                        )
-                        AppModule.ANALYTICS -> AnalyticsScreen(
-                            state = state,
-                            onDateFilterChange = viewModel::setDateFilter,
-                            modifier = contentMod
-                        )
-                        AppModule.GOALS -> GoalsScreen(
-                            state = state,
-                            onSaveGoal = viewModel::saveGoal,
-                            onDeleteGoal = viewModel::deleteGoal,
-                            onAddContribution = viewModel::addGoalContribution,
-                            modifier = contentMod
-                        )
-                        AppModule.DEBTS -> DebtsScreen(
-                            state = state,
-                            onSaveDebt = viewModel::saveDebt,
-                            onDeleteDebt = viewModel::deleteDebt,
-                            onRecordPayment = viewModel::recordDebtPayment,
-                            modifier = contentMod
-                        )
-                        AppModule.INVESTMENTS -> InvestmentsScreen(
-                            state = state,
-                            onAddInvestment = viewModel::addInvestment,
-                            onUpdateMarketPrice = viewModel::updateInvestmentMarketPrice,
-                            onTradeInvestment = viewModel::tradeInvestment,
-                            onDeleteInvestment = viewModel::deleteInvestment,
-                            modifier = contentMod
-                        )
-                        AppModule.CATEGORIES -> CategoriesScreen(
-                            state = state,
-                            onSaveCategory = viewModel::saveCategory,
-                            onDeleteCategory = viewModel::deleteCategory,
-                            modifier = contentMod
-                        )
-                        AppModule.SETTINGS -> SettingsScreen(
-                            state = state,
-                            onUpdateSettings = viewModel::updateSettings,
-                            onExportCsv = onExportCsv,
-                            onImportCsv = onImportCsv,
-                            onExportBackupJson = onExportBackup,
-                            onRestoreBackupJson = onRestoreBackup,
-                            onClearAllData = viewModel::clearAllData,
-                            onSignOut = viewModel::signOut,
-                            modifier = contentMod
-                        )
+                    tabStateHolder.SaveableStateProvider(state.currentModule.name) {
+                        when (state.currentModule) {
+                            AppModule.DASHBOARD -> DashboardScreen(
+                                state = state,
+                                onDateFilterChange = viewModel::setDateFilter,
+                                onNavigate = viewModel::selectModule,
+                                onQuickAddTransaction = { type ->
+                                    editingTx = null
+                                    quickTxInitialType = type
+                                    showTxSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    quickTxInitialType = tx.txType
+                                    showTxSheet = true
+                                },
+                                onPayBill = viewModel::payBill,
+                                onSaveBill = viewModel::saveBill,
+                                modifier = contentMod
+                            )
+                            AppModule.TRANSACTIONS -> TransactionsScreen(
+                                state = state,
+                                onAddTransaction = {
+                                    editingTx = null
+                                    quickTxInitialType = TransactionType.EXPENSE
+                                    showTxSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    quickTxInitialType = tx.txType
+                                    showTxSheet = true
+                                },
+                                onDeleteTransaction = viewModel::deleteTransaction,
+                                onExportCsv = onExportCsv,
+                                onImportCsv = onImportCsv,
+                                modifier = contentMod
+                            )
+                            AppModule.ACCOUNTS -> AccountsScreen(
+                                state = state,
+                                onSaveAccount = viewModel::saveAccount,
+                                onDeleteAccount = viewModel::deleteAccount,
+                                onTransferFunds = {
+                                    editingTx = null
+                                    quickTxInitialType = TransactionType.TRANSFER
+                                    showTxSheet = true
+                                },
+                                modifier = contentMod
+                            )
+                            AppModule.BUDGET -> BudgetScreen(
+                                state = state,
+                                onSelectMonth = viewModel::setBudgetMonth,
+                                onSaveBudget = viewModel::saveBudget,
+                                onDeleteBudget = viewModel::deleteBudget,
+                                modifier = contentMod
+                            )
+                            AppModule.ANALYTICS -> AnalyticsScreen(
+                                state = state,
+                                onDateFilterChange = viewModel::setDateFilter,
+                                modifier = contentMod
+                            )
+                            AppModule.GOALS -> GoalsScreen(
+                                state = state,
+                                onSaveGoal = viewModel::saveGoal,
+                                onDeleteGoal = viewModel::deleteGoal,
+                                onAddContribution = viewModel::addGoalContribution,
+                                modifier = contentMod
+                            )
+                            AppModule.DEBTS -> DebtsScreen(
+                                state = state,
+                                onSaveDebt = viewModel::saveDebt,
+                                onDeleteDebt = viewModel::deleteDebt,
+                                onRecordPayment = viewModel::recordDebtPayment,
+                                modifier = contentMod
+                            )
+                            AppModule.INVESTMENTS -> InvestmentsScreen(
+                                state = state,
+                                onAddInvestment = viewModel::addInvestment,
+                                onUpdateMarketPrice = viewModel::updateInvestmentMarketPrice,
+                                onTradeInvestment = viewModel::tradeInvestment,
+                                onDeleteInvestment = viewModel::deleteInvestment,
+                                modifier = contentMod
+                            )
+                            AppModule.CATEGORIES -> CategoriesScreen(
+                                state = state,
+                                onSaveCategory = viewModel::saveCategory,
+                                onDeleteCategory = viewModel::deleteCategory,
+                                modifier = contentMod
+                            )
+                            AppModule.SETTINGS -> SettingsScreen(
+                                state = state,
+                                onUpdateSettings = viewModel::updateSettings,
+                                onExportCsv = onExportCsv,
+                                onImportCsv = onImportCsv,
+                                onExportBackupJson = onExportBackup,
+                                onRestoreBackupJson = onRestoreBackup,
+                                onClearAllData = viewModel::clearAllData,
+                                onSignOut = viewModel::signOut,
+                                modifier = contentMod
+                            )
+                        }
                     }
                 }
             }
@@ -623,6 +673,7 @@ private fun WelcomeSignInScreen(
     defaultEmail: String,
     onContinue: (String, String) -> Unit
 ) {
+    val financeColors = LocalFinanceColors.current
     var name by remember { mutableStateOf(defaultName) }
     var email by remember { mutableStateOf(defaultEmail) }
 
@@ -633,30 +684,55 @@ private fun WelcomeSignInScreen(
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.Start
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_finance_hero_1796827262507),
-            contentDescription = "Ledgerly editorial graphic",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .clip(RoundedCornerShape(22.dp))
-        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = financeColors.heroStart,
+            border = BorderStroke(0.8.dp, financeColors.cardBorder.copy(alpha = 0.25f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(financeColors.heroStart, financeColors.heroEnd)))
+                    .padding(24.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "L",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Ledgerly",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = financeColors.heroOnSurface
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Private personal finance across accounts, budgets, goals, debts, and investments.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = financeColors.heroMuted
+                )
+            }
+        }
         Spacer(Modifier.height(24.dp))
-        Text("Ledgerly", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Personal finance clarity across accounts, budgets, goals, debts, and investments.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(24.dp))
+        Text("Set up your profile", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
             label = { Text("Your Name") },
+            shape = RoundedCornerShape(12.dp),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -664,13 +740,15 @@ private fun WelcomeSignInScreen(
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
+            label = { Text("Email (Optional)") },
+            shape = RoundedCornerShape(12.dp),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = { onContinue(name.trim(), email.trim()) },
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(52.dp).testTag("welcome_continue_button")
         ) {
             Text("Continue to Ledgerly")

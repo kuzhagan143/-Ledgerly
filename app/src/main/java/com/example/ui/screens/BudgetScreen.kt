@@ -122,8 +122,8 @@ fun BudgetScreen(
                 ) {
                     Column {
                         Text(
-                            if (periodTab == BudgetPeriod.MONTHLY) "MONTHLY BUDGET UTILIZATION" else "YEARLY BUDGET ($selectedYear)",
-                            style = MaterialTheme.typography.labelMedium,
+                            if (periodTab == BudgetPeriod.MONTHLY) "Monthly budget utilization" else "Yearly budget ($selectedYear)",
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(4.dp))

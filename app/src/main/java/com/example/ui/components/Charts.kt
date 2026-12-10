@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,6 +38,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 
+@Immutable
 data class DonutSlice(
     val id: String,
     val label: String,
@@ -45,6 +47,7 @@ data class DonutSlice(
     val color: Color
 )
 
+@Immutable
 data class LineChartPoint(
     val label: String,
     val value: Double
@@ -218,7 +221,8 @@ fun InteractiveDonutChart(
 ) {
     var selectedId by remember(slices) { mutableStateOf<String?>(null) }
     val totalValue = remember(slices) { slices.sumOf { it.value } }
-    val selectedSlice = slices.firstOrNull { it.id == selectedId }
+    val topSlices = remember(slices) { slices.take(6) }
+    val selectedSlice = remember(slices, selectedId) { slices.firstOrNull { it.id == selectedId } }
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
     if (slices.isEmpty() || totalValue <= 0.0) {
@@ -273,7 +277,7 @@ fun InteractiveDonutChart(
                             }
                         }
                 ) {
-                    val strokePx = 24.dp.toPx()
+                    val strokePx = 20.dp.toPx()
                     val inset = strokePx / 2f + 4.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     val topLeft = Offset(inset, inset)
@@ -337,7 +341,7 @@ fun InteractiveDonutChart(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                slices.take(6).forEach { slice ->
+                topSlices.forEach { slice ->
                     val isSelected = selectedId == slice.id
                     Row(
                         modifier = Modifier
@@ -421,7 +425,7 @@ fun TrendLineChart(
             }
         }
 
-        Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(150.dp)
@@ -432,72 +436,75 @@ fun TrendLineChart(
                         selectedIdx = idx
                     }
                 }
-        ) {
-            val padTop = 14.dp.toPx()
-            val padBottom = 14.dp.toPx()
-            val padH = 12.dp.toPx()
-            val w = size.width - padH * 2
-            val h = size.height - padTop - padBottom
-            val stepX = w / (points.size - 1).coerceAtLeast(1)
+                .drawWithCache {
+                    val padTop = 14.dp.toPx()
+                    val padBottom = 14.dp.toPx()
+                    val padH = 12.dp.toPx()
+                    val w = size.width - padH * 2
+                    val h = size.height - padTop - padBottom
+                    val stepX = w / (points.size - 1).coerceAtLeast(1)
+                    val gridStroke = 1.dp.toPx()
+                    val lineStroke = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val dotStroke = Stroke(width = 2.dp.toPx())
+                    val dotRadius = 4.dp.toPx()
+                    val selDotRadius = 6.dp.toPx()
 
-            for (i in 0..2) {
-                val y = padTop + h * i / 2f
-                drawLine(outlineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            }
+                    val coords = points.mapIndexed { idx, pt ->
+                        val x = padH + idx * stepX
+                        val norm = ((pt.value - minVal) / span).toFloat().coerceIn(0f, 1f)
+                        val y = padTop + h * (1f - norm)
+                        Offset(x, y)
+                    }
 
-            val coords = points.mapIndexed { idx, pt ->
-                val x = padH + idx * stepX
-                val norm = ((pt.value - minVal) / span).toFloat().coerceIn(0f, 1f)
-                val y = padTop + h * (1f - norm)
-                Offset(x, y)
-            }
+                    val linePath = Path().apply {
+                        moveTo(coords.first().x, coords.first().y)
+                        for (i in 1 until coords.size) {
+                            val prev = coords[i - 1]
+                            val cur = coords[i]
+                            val midX = (prev.x + cur.x) / 2f
+                            cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+                        }
+                    }
 
-            val linePath = Path().apply {
-                moveTo(coords.first().x, coords.first().y)
-                for (i in 1 until coords.size) {
-                    val prev = coords[i - 1]
-                    val cur = coords[i]
-                    val midX = (prev.x + cur.x) / 2f
-                    cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+                    val fillPath = Path().apply {
+                        addPath(linePath)
+                        lineTo(coords.last().x, size.height - padBottom)
+                        lineTo(coords.first().x, size.height - padBottom)
+                        close()
+                    }
+
+                    val fillBrush = Brush.verticalGradient(
+                        colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
+                        startY = padTop,
+                        endY = size.height - padBottom
+                    )
+
+                    onDrawBehind {
+                        for (i in 0..2) {
+                            val y = padTop + h * i / 2f
+                            drawLine(outlineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = gridStroke)
+                        }
+                        drawPath(path = fillPath, brush = fillBrush)
+                        drawPath(path = linePath, color = lineColor, style = lineStroke)
+
+                        coords.forEachIndexed { idx, pt ->
+                            val isSel = idx == selectedIdx
+                            val r = if (isSel) selDotRadius else dotRadius
+                            drawCircle(
+                                color = if (isSel) lineColor else surfaceColor,
+                                radius = r,
+                                center = pt
+                            )
+                            drawCircle(
+                                color = lineColor,
+                                radius = r,
+                                center = pt,
+                                style = dotStroke
+                            )
+                        }
+                    }
                 }
-            }
-
-            val fillPath = Path().apply {
-                addPath(linePath)
-                lineTo(coords.last().x, size.height - padBottom)
-                lineTo(coords.first().x, size.height - padBottom)
-                close()
-            }
-
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
-                    startY = padTop,
-                    endY = size.height - padBottom
-                )
-            )
-            drawPath(
-                path = linePath,
-                color = lineColor,
-                style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            coords.forEachIndexed { idx, pt ->
-                val isSel = idx == selectedIdx
-                drawCircle(
-                    color = if (isSel) lineColor else surfaceColor,
-                    radius = if (isSel) 6.dp.toPx() else 4.dp.toPx(),
-                    center = pt
-                )
-                drawCircle(
-                    color = lineColor,
-                    radius = if (isSel) 6.dp.toPx() else 4.dp.toPx(),
-                    center = pt,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
-        }
+        )
 
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -535,7 +542,7 @@ fun AnimatedFinanceProgressBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(6.dp)
             .clip(CircleShape)
             .background(trackColor)
     ) {

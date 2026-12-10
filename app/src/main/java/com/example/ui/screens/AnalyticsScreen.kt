@@ -1,10 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -35,6 +34,20 @@ fun AnalyticsScreen(
         val nonZero = snap.monthlySeries.filter { it.expense > 0 }
         if (nonZero.isEmpty()) 0.0 else nonZero.sumOf { it.expense } / nonZero.size
     }
+    val netWorthPoints = remember(snap.monthlySeries) {
+        snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.cumulativeNetWorth) }
+    }
+    val spendingPoints = remember(snap.monthlySeries) {
+        snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.expense) }
+    }
+    val cashFlowPoints = remember(snap.monthlySeries) {
+        snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.netSavings) }
+    }
+    val expenseSlices = remember(snap.expenseBreakdown) {
+        snap.expenseBreakdown.map {
+            DonutSlice(it.category.id, it.category.name, it.amount, it.percentage, Color(it.category.colorHex))
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -45,20 +58,13 @@ fun AnalyticsScreen(
     ) {
         // Custom Date Range Filters
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DateRangeFilter.entries.forEach { df ->
-                    FilterChip(
-                        selected = state.dateFilter == df,
-                        onClick = { onDateFilterChange(df) },
-                        label = { Text(df.label) }
-                    )
-                }
-            }
+            CompactFilterPillStrip(
+                items = DateRangeFilter.entries,
+                selectedItem = state.dateFilter,
+                label = { it.label },
+                tagForItem = { "analytics_filter_${it.name.lowercase()}" },
+                onSelect = onDateFilterChange
+            )
         }
 
         // Analytics KPI Strip
@@ -94,7 +100,7 @@ fun AnalyticsScreen(
                     KpiMetricCard(
                         label = "Avg Monthly Spend",
                         value = Formatters.formatCompactMoney(avgMonthlyExpense, currency),
-                        icon = Icons.Default.ShowChart,
+                        icon = Icons.AutoMirrored.Filled.ShowChart,
                         tint = financeColors.expense,
                         tintBg = financeColors.expenseBg,
                         subtext = "6-month average",
@@ -134,7 +140,7 @@ fun AnalyticsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 TrendLineChart(
-                    points = snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.cumulativeNetWorth) },
+                    points = netWorthPoints,
                     lineColor = MaterialTheme.colorScheme.primary,
                     currencyCode = currency
                 )
@@ -150,7 +156,7 @@ fun AnalyticsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 TrendLineChart(
-                    points = snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.expense) },
+                    points = spendingPoints,
                     lineColor = financeColors.expense,
                     currencyCode = currency
                 )
@@ -166,7 +172,7 @@ fun AnalyticsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 TrendLineChart(
-                    points = snap.monthlySeries.map { LineChartPoint(it.shortLabel, it.netSavings) },
+                    points = cashFlowPoints,
                     lineColor = financeColors.transfer,
                     currencyCode = currency
                 )
@@ -182,9 +188,7 @@ fun AnalyticsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 InteractiveDonutChart(
-                    slices = snap.expenseBreakdown.map {
-                        DonutSlice(it.category.id, it.category.name, it.amount, it.percentage, Color(it.category.colorHex))
-                    },
+                    slices = expenseSlices,
                     totalLabel = "Total Spend",
                     currencyCode = currency
                 )

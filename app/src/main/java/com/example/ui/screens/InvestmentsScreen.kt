@@ -38,6 +38,11 @@ fun InvestmentsScreen(
     val snap = state.snapshot
     val currency = state.settings.currencyCode
     val financeColors = LocalFinanceColors.current
+    val assetSlices = remember(snap.assetAllocation) {
+        snap.assetAllocation.map {
+            DonutSlice(it.type.name, it.type.label, it.currentValue, it.percentage, Color(it.colorHex))
+        }
+    }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var updatingValueInv by remember { mutableStateOf<InvestmentEntity?>(null) }
@@ -61,10 +66,10 @@ fun InvestmentsScreen(
                 ) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("PORTFOLIO VALUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Portfolio value", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
                                 Text(
-                                    "MANUAL PRICES",
+                                    "Manual prices",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -119,9 +124,7 @@ fun InvestmentsScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     InteractiveDonutChart(
-                        slices = snap.assetAllocation.map {
-                            DonutSlice(it.type.name, it.type.label, it.currentValue, it.percentage, Color(it.colorHex))
-                        },
+                        slices = assetSlices,
                         totalLabel = "Portfolio",
                         currencyCode = currency
                     )

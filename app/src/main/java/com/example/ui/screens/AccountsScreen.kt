@@ -55,7 +55,7 @@ fun AccountsScreen(
         // Summary Hero Card
         item {
             LedgerlyCard {
-                Text("NET ACCOUNT BALANCE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Net account balance", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     Formatters.formatMoney(state.snapshot.totalBalance, currency),

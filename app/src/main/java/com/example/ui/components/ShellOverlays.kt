@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -222,7 +223,7 @@ fun NotificationsSheet(
                             NotificationSeverity.ALERT -> Triple(financeColors.expense, financeColors.expenseBg, Icons.Default.ErrorOutline)
                             NotificationSeverity.WARNING -> Triple(financeColors.warning, financeColors.warningBg, Icons.Default.WarningAmber)
                             NotificationSeverity.SUCCESS -> Triple(financeColors.income, financeColors.incomeBg, Icons.Default.EmojiEvents)
-                            NotificationSeverity.INFO -> Triple(financeColors.transfer, financeColors.transferBg, Icons.Default.EventNote)
+                            NotificationSeverity.INFO -> Triple(financeColors.transfer, financeColors.transferBg, Icons.AutoMirrored.Filled.EventNote)
                         }
                         LedgerlyCard(
                             onClick = {

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.Formatters
+import com.example.ui.theme.MonoTextStyles
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +104,16 @@ fun TransactionEditorSheet(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                label = { Text("Amount (${Formatters.symbolFor(currencyCode)})") },
+                label = { Text("Amount") },
+                prefix = {
+                    Text(
+                        Formatters.symbolFor(currencyCode),
+                        style = MonoTextStyles.kpiAmount,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                textStyle = MonoTextStyles.kpiAmount,
+                shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier

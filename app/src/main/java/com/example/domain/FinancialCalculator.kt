@@ -1,10 +1,12 @@
 package com.example.domain
 
+import androidx.compose.runtime.Immutable
 import com.example.data.*
 import java.util.Calendar
 import kotlin.math.ceil
 import kotlin.math.max
 
+@Immutable
 data class AccountSummary(
     val account: AccountEntity,
     val currentBalance: Double,
@@ -13,6 +15,7 @@ data class AccountSummary(
     val transactionCount: Int
 )
 
+@Immutable
 data class CategoryBreakdown(
     val category: CategoryEntity,
     val amount: Double,
@@ -20,6 +23,7 @@ data class CategoryBreakdown(
     val transactionCount: Int
 )
 
+@Immutable
 data class BudgetStatus(
     val budget: BudgetEntity,
     val category: CategoryEntity?,
@@ -30,6 +34,7 @@ data class BudgetStatus(
     val previousMonthSpent: Double
 )
 
+@Immutable
 data class MonthlyCashFlowPoint(
     val monthKey: String,
     val shortLabel: String,
@@ -39,6 +44,7 @@ data class MonthlyCashFlowPoint(
     val cumulativeNetWorth: Double
 )
 
+@Immutable
 data class AnnualSummaryRow(
     val year: String,
     val income: Double,
@@ -47,6 +53,7 @@ data class AnnualSummaryRow(
     val savingsRate: Double
 )
 
+@Immutable
 data class AssetAllocationSlice(
     val type: InvestmentType,
     val currentValue: Double,
@@ -54,6 +61,7 @@ data class AssetAllocationSlice(
     val colorHex: Long
 )
 
+@Immutable
 data class FinanceNotification(
     val id: String,
     val title: String,
@@ -64,6 +72,7 @@ data class FinanceNotification(
 
 enum class NotificationSeverity { INFO, WARNING, ALERT, SUCCESS }
 
+@Immutable
 data class FinancialSnapshot(
     val accountSummaries: List<AccountSummary>,
     val totalBalance: Double,
@@ -87,60 +96,105 @@ data class FinancialSnapshot(
     val monthlySeries: List<MonthlyCashFlowPoint>,
     val annualReport: List<AnnualSummaryRow>,
     val budgetStatuses: List<BudgetStatus>,
+    val overBudgetCount: Int,
     val assetAllocation: List<AssetAllocationSlice>,
     val upcomingBills: List<BillEntity>,
     val notifications: List<FinanceNotification>
-)
+) {
+    companion object {
+        val EMPTY = FinancialSnapshot(
+            accountSummaries = emptyList(),
+            totalBalance = 0.0,
+            totalLiquidAssets = 0.0,
+            totalCreditCardDebt = 0.0,
+            totalIncome = 0.0,
+            totalExpenses = 0.0,
+            monthlySavings = 0.0,
+            savingsRatePercent = 0.0,
+            netWorth = 0.0,
+            totalOutstandingDebt = 0.0,
+            totalOriginalDebt = 0.0,
+            debtRepaidPercent = 100.0,
+            totalInvested = 0.0,
+            totalInvestmentValue = 0.0,
+            totalInvestmentPnL = 0.0,
+            totalInvestmentRoiPercent = 0.0,
+            expenseBreakdown = emptyList(),
+            topSpendingCategories = emptyList(),
+            categoryTotals = emptyMap(),
+            monthlySeries = emptyList(),
+            annualReport = emptyList(),
+            budgetStatuses = emptyList(),
+            overBudgetCount = 0,
+            assetAllocation = emptyList(),
+            upcomingBills = emptyList(),
+            notifications = emptyList()
+        )
+    }
+}
 
 object FinancialCalculator {
 
+    private class AccountAccumulator(val account: AccountEntity) {
+        var balance: Double = account.openingBalance
+        var income: Double = 0.0
+        var expense: Double = 0.0
+        var txCount: Int = 0
+    }
+
+    private class CategoryAccumulator {
+        var amount: Double = 0.0
+        var count: Int = 0
+    }
+
+    private data class CatPeriodKey(val categoryId: String, val periodKey: String)
+
     private val assetColors = mapOf(
-        InvestmentType.MUTUAL_FUNDS to 0xFF057A55L,
-        InvestmentType.STOCKS to 0xFF2563EBL,
-        InvestmentType.ETFS to 0xFF0D9488L,
+        InvestmentType.MUTUAL_FUNDS to 0xFF0C5E44L,
+        InvestmentType.STOCKS to 0xFF1D5B8CL,
+        InvestmentType.ETFS to 0xFF0E7490L,
         InvestmentType.FIXED_DEPOSITS to 0xFF0284C7L,
-        InvestmentType.BONDS to 0xFF7C3AEDL,
+        InvestmentType.BONDS to 0xFFB45309L,
         InvestmentType.GOLD to 0xFFD97706L,
-        InvestmentType.CRYPTO to 0xFFE11D48L,
-        InvestmentType.OTHER to 0xFF64748BL
+        InvestmentType.CRYPTO to 0xFFC8333AL,
+        InvestmentType.OTHER to 0xFF5C6560L
     )
 
     fun dateRangeBounds(filter: DateRangeFilter): Pair<Long, Long> {
-        val now = Calendar.getInstance()
-        val end = now.timeInMillis
-        val start = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        if (filter == DateRangeFilter.ALL_TIME) return 0L to Long.MAX_VALUE
+        val cal = Calendar.getInstance()
+        val end = cal.timeInMillis
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+
         return when (filter) {
             DateRangeFilter.THIS_MONTH -> {
-                start.set(Calendar.DAY_OF_MONTH, 1)
-                start.timeInMillis to end
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.timeInMillis to end
             }
             DateRangeFilter.LAST_MONTH -> {
-                start.add(Calendar.MONTH, -1)
-                start.set(Calendar.DAY_OF_MONTH, 1)
-                val endCal = (start.clone() as Calendar).apply {
-                    set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
-                    set(Calendar.HOUR_OF_DAY, 23)
-                    set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59)
-                }
-                start.timeInMillis to endCal.timeInMillis
+                cal.add(Calendar.MONTH, -1)
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                val startMs = cal.timeInMillis
+                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH))
+                cal.set(Calendar.HOUR_OF_DAY, 23)
+                cal.set(Calendar.MINUTE, 59)
+                cal.set(Calendar.SECOND, 59)
+                startMs to cal.timeInMillis
             }
             DateRangeFilter.THIS_QUARTER -> {
-                val currentMonth = start.get(Calendar.MONTH)
+                val currentMonth = cal.get(Calendar.MONTH)
                 val quarterStartMonth = (currentMonth / 3) * 3
-                start.set(Calendar.MONTH, quarterStartMonth)
-                start.set(Calendar.DAY_OF_MONTH, 1)
-                start.timeInMillis to end
+                cal.set(Calendar.MONTH, quarterStartMonth)
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.timeInMillis to end
             }
             DateRangeFilter.THIS_YEAR -> {
-                start.set(Calendar.MONTH, Calendar.JANUARY)
-                start.set(Calendar.DAY_OF_MONTH, 1)
-                start.timeInMillis to end
+                cal.set(Calendar.MONTH, Calendar.JANUARY)
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.timeInMillis to end
             }
             DateRangeFilter.ALL_TIME -> 0L to Long.MAX_VALUE
         }
@@ -159,142 +213,184 @@ object FinancialCalculator {
         investments: List<InvestmentEntity>,
         investmentLogs: List<InvestmentLogEntity>,
         dateFilter: DateRangeFilter,
-        selectedBudgetMonth: String,
+        @Suppress("UNUSED_PARAMETER") selectedBudgetMonth: String,
         settings: UserSettings
     ): FinancialSnapshot {
         val (rangeStart, rangeEnd) = dateRangeBounds(dateFilter)
-        val rangeTxs = transactions.filter { it.dateMillis in rangeStart..rangeEnd }
         val categoryMap = categories.associateBy { it.id }
 
-        // 1. Account balances (all-time accounting consistency)
-        val accountSummaries = accounts.map { acc ->
-            var balance = acc.openingBalance
-            var accIncome = 0.0
-            var accExpense = 0.0
-            var txCount = 0
+        // Single-pass accumulators across accounts, period summaries, categories, and monthly/annual buckets
+        val accMap = HashMap<String, AccountAccumulator>(accounts.size * 2 + 1)
+        val accList = ArrayList<AccountAccumulator>(accounts.size)
+        for (acc in accounts) {
+            val accumulator = AccountAccumulator(acc)
+            accMap[acc.id] = accumulator
+            accList.add(accumulator)
+        }
 
-            transactions.forEach { tx ->
-                when (tx.txType) {
-                    TransactionType.INCOME -> if (tx.accountId == acc.id) {
-                        balance += tx.amount
-                        txCount++
-                        if (tx.dateMillis in rangeStart..rangeEnd) accIncome += tx.amount
+        var totalIncome = 0.0
+        var totalExpenses = 0.0
+        val rangeExpenseByCat = HashMap<String, CategoryAccumulator>()
+        val allTimeCategoryTotals = HashMap<String, CategoryAccumulator>()
+        val monthlyIncome = HashMap<String, Double>()
+        val monthlyExpense = HashMap<String, Double>()
+        val yearlyIncome = HashMap<String, Double>()
+        val yearlyExpense = HashMap<String, Double>()
+        val catMonthlyExpense = HashMap<CatPeriodKey, Double>()
+        val catYearlyExpense = HashMap<CatPeriodKey, Double>()
+
+        for (tx in transactions) {
+            val type = tx.txType
+            val inRange = tx.dateMillis in rangeStart..rangeEnd
+            val monthKey = Formatters.monthKeyFromMillis(tx.dateMillis)
+            val yearKey = monthKey.substring(0, 4)
+
+            when (type) {
+                TransactionType.INCOME -> {
+                    accMap[tx.accountId]?.let { acc ->
+                        acc.balance += tx.amount
+                        acc.txCount++
+                        if (inRange) acc.income += tx.amount
                     }
-                    TransactionType.EXPENSE -> if (tx.accountId == acc.id) {
-                        balance -= tx.amount
-                        txCount++
-                        if (tx.dateMillis in rangeStart..rangeEnd) accExpense += tx.amount
+                    if (inRange) totalIncome += tx.amount
+                    monthlyIncome[monthKey] = (monthlyIncome[monthKey] ?: 0.0) + tx.amount
+                    yearlyIncome[yearKey] = (yearlyIncome[yearKey] ?: 0.0) + tx.amount
+                    if (tx.categoryId.isNotEmpty()) {
+                        val ca = allTimeCategoryTotals.getOrPut(tx.categoryId) { CategoryAccumulator() }
+                        ca.amount += tx.amount
+                        ca.count++
                     }
-                    TransactionType.TRANSFER -> {
-                        if (tx.accountId == acc.id) {
-                            balance -= tx.amount
-                            txCount++
-                        }
-                        if (tx.toAccountId == acc.id) {
-                            balance += tx.amount
-                            txCount++
+                }
+                TransactionType.EXPENSE -> {
+                    accMap[tx.accountId]?.let { acc ->
+                        acc.balance -= tx.amount
+                        acc.txCount++
+                        if (inRange) acc.expense += tx.amount
+                    }
+                    if (inRange) {
+                        totalExpenses += tx.amount
+                        val rca = rangeExpenseByCat.getOrPut(tx.categoryId) { CategoryAccumulator() }
+                        rca.amount += tx.amount
+                        rca.count++
+                    }
+                    monthlyExpense[monthKey] = (monthlyExpense[monthKey] ?: 0.0) + tx.amount
+                    yearlyExpense[yearKey] = (yearlyExpense[yearKey] ?: 0.0) + tx.amount
+                    if (tx.categoryId.isNotEmpty()) {
+                        val ca = allTimeCategoryTotals.getOrPut(tx.categoryId) { CategoryAccumulator() }
+                        ca.amount += tx.amount
+                        ca.count++
+                        val mKey = CatPeriodKey(tx.categoryId, monthKey)
+                        catMonthlyExpense[mKey] = (catMonthlyExpense[mKey] ?: 0.0) + tx.amount
+                        val yKey = CatPeriodKey(tx.categoryId, yearKey)
+                        catYearlyExpense[yKey] = (catYearlyExpense[yKey] ?: 0.0) + tx.amount
+                    }
+                }
+                TransactionType.TRANSFER -> {
+                    accMap[tx.accountId]?.let { acc ->
+                        acc.balance -= tx.amount
+                        acc.txCount++
+                    }
+                    if (tx.toAccountId.isNotEmpty()) {
+                        accMap[tx.toAccountId]?.let { acc ->
+                            acc.balance += tx.amount
+                            acc.txCount++
                         }
                     }
                 }
             }
-            // Linked goal funding deductions (not counted as regular expenses)
-            goalContributions.forEach { gc ->
-                if (gc.accountId == acc.id) balance -= gc.amount
+        }
+
+        for (gc in goalContributions) {
+            if (gc.accountId.isNotEmpty()) {
+                accMap[gc.accountId]?.let { it.balance -= gc.amount }
             }
-            // Linked debt EMI payments (not counted as regular expenses)
-            debtPayments.forEach { dp ->
-                if (dp.accountId == acc.id) balance -= dp.amount
+        }
+        for (dp in debtPayments) {
+            if (dp.accountId.isNotEmpty()) {
+                accMap[dp.accountId]?.let { it.balance -= dp.amount }
             }
-            // Linked investment buys & sells (tracked separately from regular expenses)
-            investmentLogs.forEach { il ->
-                if (il.accountId == acc.id) {
+        }
+        for (il in investmentLogs) {
+            if (il.accountId.isNotEmpty()) {
+                accMap[il.accountId]?.let { acc ->
                     when (il.action) {
-                        InvestmentAction.BUY -> balance -= il.totalAmount
-                        InvestmentAction.SELL -> balance += il.totalAmount
+                        InvestmentAction.BUY -> acc.balance -= il.totalAmount
+                        InvestmentAction.SELL -> acc.balance += il.totalAmount
                         InvestmentAction.VALUE_UPDATE -> Unit
                     }
                 }
             }
+        }
+
+        var totalLiquidAssets = 0.0
+        var totalCreditCardDebt = 0.0
+        var totalBalance = 0.0
+        val accountSummaries = accList.map { acc ->
+            totalBalance += acc.balance
+            if (acc.balance > 0) totalLiquidAssets += acc.balance
+            else if (acc.balance < 0) totalCreditCardDebt += -acc.balance
             AccountSummary(
-                account = acc,
-                currentBalance = balance,
-                totalIncome = accIncome,
-                totalExpense = accExpense,
-                transactionCount = txCount
+                account = acc.account,
+                currentBalance = acc.balance,
+                totalIncome = acc.income,
+                totalExpense = acc.expense,
+                transactionCount = acc.txCount
             )
         }
 
-        val totalLiquidAssets = accountSummaries.filter { it.currentBalance > 0 }.sumOf { it.currentBalance }
-        val totalCreditCardDebt = accountSummaries.filter { it.currentBalance < 0 }.sumOf { -it.currentBalance }
-        val totalBalance = accountSummaries.sumOf { it.currentBalance }
-
-        // 2. Period Income, Expenses & Savings (excluding transfers)
-        val totalIncome = rangeTxs.filter { it.txType == TransactionType.INCOME }.sumOf { it.amount }
-        val totalExpenses = rangeTxs.filter { it.txType == TransactionType.EXPENSE }.sumOf { it.amount }
         val monthlySavings = totalIncome - totalExpenses
         val savingsRate = if (totalIncome > 0.0) (monthlySavings / totalIncome) * 100.0 else 0.0
 
-        // 3. Debts & Investments
         val totalOutstandingDebt = debts.sumOf { it.outstandingBalance }
         val totalOriginalDebt = debts.sumOf { it.originalAmount }
         val debtRepaidPercent = if (totalOriginalDebt > 0.0) {
             ((totalOriginalDebt - totalOutstandingDebt) / totalOriginalDebt * 100.0).coerceIn(0.0, 100.0)
         } else 100.0
 
-        val totalInvested = investments.sumOf { it.totalInvested }
-        val totalInvestmentValue = investments.sumOf { it.currentValue }
+        var totalInvested = 0.0
+        var totalInvestmentValue = 0.0
+        for (inv in investments) {
+            totalInvested += inv.totalInvested
+            totalInvestmentValue += inv.currentValue
+        }
         val totalInvestmentPnL = totalInvestmentValue - totalInvested
         val totalInvestmentRoi = if (totalInvested > 0.0) (totalInvestmentPnL / totalInvested) * 100.0 else 0.0
 
-        // 4. Net Worth = Total Assets - Total Liabilities
         val netWorth = totalBalance + totalInvestmentValue - totalOutstandingDebt
 
-        // 5. Expense Breakdown & Category Totals
-        val expenseTxsInRange = rangeTxs.filter { it.txType == TransactionType.EXPENSE }
-        val expByCat = expenseTxsInRange.groupBy { it.categoryId }
-        val expenseBreakdown = expByCat.mapNotNull { (catId, list) ->
+        val expenseBreakdown = rangeExpenseByCat.entries.mapNotNull { (catId, ca) ->
             val cat = categoryMap[catId] ?: return@mapNotNull null
-            val sum = list.sumOf { it.amount }
-            val pct = if (totalExpenses > 0.0) (sum / totalExpenses) * 100.0 else 0.0
-            CategoryBreakdown(cat, sum, pct, list.size)
+            val pct = if (totalExpenses > 0.0) (ca.amount / totalExpenses) * 100.0 else 0.0
+            CategoryBreakdown(cat, ca.amount, pct, ca.count)
         }.sortedByDescending { it.amount }
 
-        val categoryTotals = transactions
-            .filter { it.txType != TransactionType.TRANSFER && it.categoryId.isNotEmpty() }
-            .groupBy { it.categoryId }
-            .mapValues { (_, list) -> list.sumOf { it.amount } to list.size }
+        val categoryTotals = allTimeCategoryTotals.mapValues { (_, ca) -> ca.amount to ca.count }
 
-        // 6. Monthly 6-Month Cash Flow & Net Worth Trajectory
-        val monthKeys = (5 downTo 0).map { offset ->
-            val c = Calendar.getInstance()
-            c.add(Calendar.MONTH, -offset)
-            "%04d-%02d".format(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1)
-        }
-        val monthShortLabels = (5 downTo 0).map { offset ->
-            val c = Calendar.getInstance()
-            c.add(Calendar.MONTH, -offset)
-            java.text.SimpleDateFormat("MMM", java.util.Locale.US).format(c.time)
+        // Monthly 6-Month Cash Flow & Net Worth Trajectory using a single Calendar
+        val monthKeys = ArrayList<String>(6)
+        val monthShortLabels = ArrayList<String>(6)
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.MONTH, -5)
+        for (i in 0 until 6) {
+            monthKeys.add(Formatters.buildMonthKey(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1))
+            monthShortLabels.add(Formatters.formatShortMonth(cal.timeInMillis))
+            cal.add(Calendar.MONTH, 1)
         }
 
-        val monthlyFlowRaw = monthKeys.mapIndexed { idx, mk ->
-            val mTxs = transactions.filter { Formatters.monthKeyFromMillis(it.dateMillis) == mk }
-            val inc = mTxs.filter { it.txType == TransactionType.INCOME }.sumOf { it.amount }
-            val exp = mTxs.filter { it.txType == TransactionType.EXPENSE }.sumOf { it.amount }
-            Triple(monthShortLabels[idx], inc, exp)
-        }
-        // Derive net worth timeline backward from current net worth for smooth accuracy
         val cumulativeNW = DoubleArray(monthKeys.size)
         var runningNw = netWorth
         for (i in monthKeys.indices.reversed()) {
             cumulativeNW[i] = runningNw
-            val netMonth = monthlyFlowRaw[i].second - monthlyFlowRaw[i].third
+            val mk = monthKeys[i]
+            val netMonth = (monthlyIncome[mk] ?: 0.0) - (monthlyExpense[mk] ?: 0.0)
             runningNw -= netMonth
         }
         val monthlySeries = monthKeys.mapIndexed { idx, mk ->
-            val (label, inc, exp) = monthlyFlowRaw[idx]
+            val inc = monthlyIncome[mk] ?: 0.0
+            val exp = monthlyExpense[mk] ?: 0.0
             MonthlyCashFlowPoint(
                 monthKey = mk,
-                shortLabel = label,
+                shortLabel = monthShortLabels[idx],
                 income = inc,
                 expense = exp,
                 netSavings = inc - exp,
@@ -302,54 +398,44 @@ object FinancialCalculator {
             )
         }
 
-        // 7. Annual Financial Report
-        val annualReport = transactions
-            .filter { it.txType != TransactionType.TRANSFER }
-            .groupBy { Formatters.yearKeyFromMillis(it.dateMillis) }
-            .map { (year, list) ->
-                val inc = list.filter { it.txType == TransactionType.INCOME }.sumOf { it.amount }
-                val exp = list.filter { it.txType == TransactionType.EXPENSE }.sumOf { it.amount }
-                val sav = inc - exp
-                val rate = if (inc > 0.0) (sav / inc) * 100.0 else 0.0
-                AnnualSummaryRow(year, inc, exp, sav, rate)
-            }
-            .sortedByDescending { it.year }
+        val allYears = (yearlyIncome.keys + yearlyExpense.keys).sortedDescending()
+        val annualReport = allYears.map { year ->
+            val inc = yearlyIncome[year] ?: 0.0
+            val exp = yearlyExpense[year] ?: 0.0
+            val sav = inc - exp
+            val rate = if (inc > 0.0) (sav / inc) * 100.0 else 0.0
+            AnnualSummaryRow(year, inc, exp, sav, rate)
+        }
 
-        // 8. Budgets (actual spending strictly from EXPENSE transactions)
-        val prevMonthKey = Formatters.previousMonthKey(selectedBudgetMonth)
+        val currMonth = Formatters.currentMonthKey()
+        var overBudgetCount = 0
         val budgetStatuses = budgets.map { bud ->
-            val actual = transactions.filter { tx ->
-                tx.txType == TransactionType.EXPENSE &&
-                    tx.categoryId == bud.categoryId &&
-                    if (bud.budgetPeriod == BudgetPeriod.MONTHLY) {
-                        Formatters.monthKeyFromMillis(tx.dateMillis) == bud.monthKey
-                    } else {
-                        Formatters.yearKeyFromMillis(tx.dateMillis) == bud.monthKey
-                    }
-            }.sumOf { it.amount }
-
-            val prevActual = if (bud.budgetPeriod == BudgetPeriod.MONTHLY) {
-                transactions.filter { tx ->
-                    tx.txType == TransactionType.EXPENSE &&
-                        tx.categoryId == bud.categoryId &&
-                        Formatters.monthKeyFromMillis(tx.dateMillis) == Formatters.previousMonthKey(bud.monthKey)
-                }.sumOf { it.amount }
+            val isMonthly = bud.budgetPeriod == BudgetPeriod.MONTHLY
+            val actual = if (isMonthly) {
+                catMonthlyExpense[CatPeriodKey(bud.categoryId, bud.monthKey)] ?: 0.0
+            } else {
+                catYearlyExpense[CatPeriodKey(bud.categoryId, bud.monthKey)] ?: 0.0
+            }
+            val prevActual = if (isMonthly) {
+                catMonthlyExpense[CatPeriodKey(bud.categoryId, Formatters.previousMonthKey(bud.monthKey))] ?: 0.0
             } else 0.0
 
             val remaining = bud.limitAmount - actual
             val util = if (bud.limitAmount > 0.0) (actual / bud.limitAmount) * 100.0 else 0.0
+            val isOver = actual > bud.limitAmount
+            if (isOver && bud.monthKey == currMonth) overBudgetCount++
+
             BudgetStatus(
                 budget = bud,
                 category = categoryMap[bud.categoryId],
                 actualSpent = actual,
                 remaining = remaining,
                 utilizationPercent = util,
-                isOverBudget = actual > bud.limitAmount,
+                isOverBudget = isOver,
                 previousMonthSpent = prevActual
             )
         }
 
-        // 9. Investment Allocation
         val assetAllocation = investments
             .groupBy { it.investmentType }
             .map { (type, list) ->
@@ -359,10 +445,8 @@ object FinancialCalculator {
             }
             .sortedByDescending { it.currentValue }
 
-        // 10. Upcoming Bills & Notifications
         val upcomingBills = bills.filter { !it.isPaid }.sortedBy { it.dueDateMillis }
         val notifications = mutableListOf<FinanceNotification>()
-        val currMonth = Formatters.currentMonthKey()
 
         if (settings.overBudgetAlerts) {
             budgetStatuses
@@ -445,6 +529,7 @@ object FinancialCalculator {
             monthlySeries = monthlySeries,
             annualReport = annualReport,
             budgetStatuses = budgetStatuses,
+            overBudgetCount = overBudgetCount,
             assetAllocation = assetAllocation,
             upcomingBills = upcomingBills,
             notifications = notifications
