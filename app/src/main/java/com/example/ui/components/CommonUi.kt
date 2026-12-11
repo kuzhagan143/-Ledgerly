@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AccountType
@@ -40,7 +39,7 @@ fun LedgerlyCard(
         Card(
             onClick = onClick,
             modifier = modifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = containerColor),
             border = BorderStroke(0.8.dp, borderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -50,7 +49,7 @@ fun LedgerlyCard(
     } else {
         Card(
             modifier = modifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = containerColor),
             border = BorderStroke(0.8.dp, borderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -108,21 +107,21 @@ fun <T> CompactFilterPillStrip(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items.forEach { item ->
             val selected = item == selectedItem
             Surface(
                 onClick = { onSelect(item) },
                 shape = CircleShape,
-                color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface,
-                border = if (selected) null else BorderStroke(0.8.dp, LocalFinanceColors.current.cardBorder),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = if (selected) null else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.testTag(tagForItem(item))
             ) {
                 Text(
                     text = label(item),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
@@ -227,7 +226,10 @@ fun EmptyStateCard(
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(14.dp))
-                Button(onClick = onAction) {
+                Button(
+                    onClick = onAction,
+                    shape = CircleShape
+                ) {
                     Text(actionLabel)
                 }
             }
@@ -251,6 +253,7 @@ fun ConfirmDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                shape = CircleShape,
                 colors = if (isDestructive) {
                     ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 } else {
@@ -283,6 +286,7 @@ fun <T> SelectorField(
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
+            shape = RoundedCornerShape(12.dp),
             trailingIcon = {
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Select $label")
             },

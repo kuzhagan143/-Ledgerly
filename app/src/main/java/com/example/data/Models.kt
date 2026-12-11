@@ -70,6 +70,11 @@ enum class ThemePreference(val label: String) {
     SYSTEM("System Default")
 }
 
+enum class AppThemePalette(val label: String, val tagline: String) {
+    FOREST_PAPER("Forest & Warm Paper", "Emerald ink · Sans-serif"),
+    WARM_LINEN("Warm Linen & Terracotta", "Terracotta ink · Serif headings")
+}
+
 enum class DateRangeFilter(val label: String) {
     THIS_MONTH("This Month"),
     LAST_MONTH("Last Month"),
@@ -297,6 +302,7 @@ data class UserSettings(
     val dateFormat: String = "DD/MM/YYYY",
     val language: String = "English (India)",
     val themeMode: ThemePreference = ThemePreference.LIGHT,
+    val themePalette: AppThemePalette = AppThemePalette.FOREST_PAPER,
     val overBudgetAlerts: Boolean = true,
     val billReminders: Boolean = true,
     val goalMilestones: Boolean = true,

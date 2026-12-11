@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.data.AppThemePalette
 import com.example.data.ThemePreference
 
 @Immutable
@@ -29,7 +30,11 @@ data class FinanceSemanticColors(
     val heroEnd: Color,
     val heroOnSurface: Color,
     val heroMuted: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    val surfaceLow: Color,
+    val surfaceContainer: Color,
+    val onSurfaceMuted: Color,
+    val mintAccent: Color
 )
 
 private val LightFinanceColors = FinanceSemanticColors(
@@ -41,12 +46,16 @@ private val LightFinanceColors = FinanceSemanticColors(
     transferBg = TransferBgLight,
     warning = WarningOchreLight,
     warningBg = WarningBgLight,
-    cardBorder = SoftHairlineVariant,
+    cardBorder = CrispHairlineOutline,
     heroStart = HeroInkStart,
     heroEnd = HeroInkEnd,
-    heroOnSurface = Color(0xFFF7F9F8),
-    heroMuted = Color(0xFFA7B3AD),
-    isDark = false
+    heroOnSurface = HeroOnSurfaceColor,
+    heroMuted = HeroMutedColor,
+    isDark = false,
+    surfaceLow = StoneSurfaceVariant,
+    surfaceContainer = StoneSurfaceContainer,
+    onSurfaceMuted = MutedStoneText,
+    mintAccent = MintAccentColor
 )
 
 private val DarkFinanceColors = FinanceSemanticColors(
@@ -59,11 +68,57 @@ private val DarkFinanceColors = FinanceSemanticColors(
     warning = WarningOchreDark,
     warningBg = WarningBgDark,
     cardBorder = CarbonOutline,
-    heroStart = HeroDarkModeStart,
-    heroEnd = HeroDarkModeEnd,
-    heroOnSurface = Color(0xFFF2F4F3),
-    heroMuted = Color(0xFF9AA7A0),
-    isDark = true
+    heroStart = HeroInkStart,
+    heroEnd = HeroInkEnd,
+    heroOnSurface = HeroOnSurfaceColor,
+    heroMuted = HeroMutedColor,
+    isDark = true,
+    surfaceLow = CarbonSurfaceVariant,
+    surfaceContainer = CarbonSurfaceContainer,
+    onSurfaceMuted = DarkMutedStoneText,
+    mintAccent = MintAccentColor
+)
+
+private val WarmLinenLightFinanceColors = FinanceSemanticColors(
+    income = LinenPrimaryLight,
+    incomeBg = LinenPrimaryContainerLight,
+    expense = LinenErrorLight,
+    expenseBg = LinenErrorContainerLight,
+    transfer = LinenSecondaryLight,
+    transferBg = LinenSecondaryContainerLight,
+    warning = LinenTertiaryLight,
+    warningBg = LinenTertiaryContainerLight,
+    cardBorder = LinenOutlineLight,
+    heroStart = LinenHeroStart,
+    heroEnd = LinenHeroEnd,
+    heroOnSurface = LinenHeroOnSurface,
+    heroMuted = LinenHeroMuted,
+    isDark = false,
+    surfaceLow = LinenSurfaceLowLight,
+    surfaceContainer = LinenSurfaceContainerLight,
+    onSurfaceMuted = LinenOnSurfaceMutedLight,
+    mintAccent = LinenAmberAccent
+)
+
+private val WarmLinenDarkFinanceColors = FinanceSemanticColors(
+    income = LinenPrimaryDark,
+    incomeBg = LinenPrimaryContainerDark,
+    expense = LinenErrorDark,
+    expenseBg = LinenErrorContainerDark,
+    transfer = LinenSecondaryDark,
+    transferBg = LinenSecondaryContainerDark,
+    warning = LinenTertiaryDark,
+    warningBg = LinenTertiaryContainerDark,
+    cardBorder = LinenOutlineDark,
+    heroStart = LinenHeroStart,
+    heroEnd = LinenHeroEnd,
+    heroOnSurface = LinenHeroOnSurface,
+    heroMuted = LinenHeroMuted,
+    isDark = true,
+    surfaceLow = LinenSurfaceLowDark,
+    surfaceContainer = LinenSurfaceContainerDark,
+    onSurfaceMuted = LinenOnSurfaceMutedDark,
+    mintAccent = LinenAmberAccent
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
@@ -73,10 +128,10 @@ private val LightColors = lightColorScheme(
     onPrimary = ForestOnPrimary,
     primaryContainer = ForestPrimaryContainer,
     onPrimaryContainer = ForestOnPrimaryContainer,
-    secondary = CarbonSecondary,
-    onSecondary = CarbonOnSecondary,
-    secondaryContainer = CarbonSecondaryContainer,
-    onSecondaryContainer = CarbonOnSecondaryContainer,
+    secondary = CobaltSecondary,
+    onSecondary = CobaltOnSecondary,
+    secondaryContainer = CobaltSecondaryContainer,
+    onSecondaryContainer = CobaltOnSecondaryContainer,
     tertiary = SteelTealTertiary,
     onTertiary = SteelTealOnTertiary,
     tertiaryContainer = SteelTealTertiaryContainer,
@@ -86,13 +141,13 @@ private val LightColors = lightColorScheme(
     surface = PureCardSurface,
     onSurface = CarbonInkOnBackground,
     surfaceVariant = StoneSurfaceVariant,
-    onSurfaceVariant = MutedStoneText,
+    onSurfaceVariant = OnSurfaceVariantLight,
     outline = CrispHairlineOutline,
     outlineVariant = SoftHairlineVariant,
     error = ExpenseCrimsonLight,
     onError = Color.White,
     errorContainer = ExpenseBgLight,
-    onErrorContainer = ExpenseCrimsonLight
+    onErrorContainer = Color(0xFF5F1116)
 )
 
 private val DarkColors = darkColorScheme(
@@ -100,10 +155,10 @@ private val DarkColors = darkColorScheme(
     onPrimary = DarkMintOnPrimary,
     primaryContainer = DarkMintContainer,
     onPrimaryContainer = DarkMintOnContainer,
-    secondary = DarkAshSecondary,
-    onSecondary = DarkAshOnSecondary,
-    secondaryContainer = DarkAshContainer,
-    onSecondaryContainer = DarkAshOnContainer,
+    secondary = DarkCobaltSecondary,
+    onSecondary = DarkCobaltOnSecondary,
+    secondaryContainer = DarkCobaltContainer,
+    onSecondaryContainer = DarkCobaltOnContainer,
     tertiary = DarkCyanTertiary,
     onTertiary = DarkCyanOnTertiary,
     tertiaryContainer = DarkCyanContainer,
@@ -113,26 +168,89 @@ private val DarkColors = darkColorScheme(
     surface = CarbonSurface,
     onSurface = ChalkOnBackground,
     surfaceVariant = CarbonSurfaceVariant,
-    onSurfaceVariant = DarkMutedStoneText,
+    onSurfaceVariant = OnSurfaceVariantDark,
     outline = CarbonOutline,
     outlineVariant = CarbonOutlineVariant,
     error = ExpenseCrimsonDark,
-    onError = Color.Black,
+    onError = Color(0xFF410B0F),
     errorContainer = ExpenseBgDark,
-    onErrorContainer = ExpenseCrimsonDark
+    onErrorContainer = Color(0xFFFFDAD8)
+)
+
+private val WarmLinenLightColors = lightColorScheme(
+    primary = LinenPrimaryLight,
+    onPrimary = LinenOnPrimaryLight,
+    primaryContainer = LinenPrimaryContainerLight,
+    onPrimaryContainer = LinenOnPrimaryContainerLight,
+    secondary = LinenSecondaryLight,
+    onSecondary = LinenOnSecondaryLight,
+    secondaryContainer = LinenSecondaryContainerLight,
+    onSecondaryContainer = LinenOnSecondaryContainerLight,
+    tertiary = LinenTertiaryLight,
+    onTertiary = LinenOnTertiaryLight,
+    tertiaryContainer = LinenTertiaryContainerLight,
+    onTertiaryContainer = LinenOnTertiaryContainerLight,
+    background = LinenBackgroundLight,
+    onBackground = LinenOnSurfaceLight,
+    surface = LinenSurfaceCardLight,
+    onSurface = LinenOnSurfaceLight,
+    surfaceVariant = LinenSurfaceLowLight,
+    onSurfaceVariant = LinenOnSurfaceVariantLight,
+    outline = LinenOutlineLight,
+    outlineVariant = LinenOutlineVariantLight,
+    error = LinenErrorLight,
+    onError = Color.White,
+    errorContainer = LinenErrorContainerLight,
+    onErrorContainer = LinenOnErrorContainerLight
+)
+
+private val WarmLinenDarkColors = darkColorScheme(
+    primary = LinenPrimaryDark,
+    onPrimary = LinenOnPrimaryDark,
+    primaryContainer = LinenPrimaryContainerDark,
+    onPrimaryContainer = LinenOnPrimaryContainerDark,
+    secondary = LinenSecondaryDark,
+    onSecondary = LinenOnSecondaryDark,
+    secondaryContainer = LinenSecondaryContainerDark,
+    onSecondaryContainer = LinenOnSecondaryContainerDark,
+    tertiary = LinenTertiaryDark,
+    onTertiary = LinenOnTertiaryDark,
+    tertiaryContainer = LinenTertiaryContainerDark,
+    onTertiaryContainer = LinenOnTertiaryContainerDark,
+    background = LinenBackgroundDark,
+    onBackground = LinenOnSurfaceDark,
+    surface = LinenSurfaceCardDark,
+    onSurface = LinenOnSurfaceDark,
+    surfaceVariant = LinenSurfaceLowDark,
+    onSurfaceVariant = LinenOnSurfaceVariantDark,
+    outline = LinenOutlineDark,
+    outlineVariant = LinenOutlineVariantDark,
+    error = LinenErrorDark,
+    onError = LinenOnErrorDark,
+    errorContainer = LinenErrorContainerDark,
+    onErrorContainer = LinenOnErrorContainerDark
 )
 
 val LedgerlyShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp)
+)
+
+val WarmLinenShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable
 fun LedgerlyTheme(
     themePreference: ThemePreference = ThemePreference.LIGHT,
+    themePalette: AppThemePalette = AppThemePalette.FOREST_PAPER,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themePreference) {
@@ -140,14 +258,27 @@ fun LedgerlyTheme(
         ThemePreference.DARK -> true
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
-    val colors = if (isDark) DarkColors else LightColors
-    val financeColors = if (isDark) DarkFinanceColors else LightFinanceColors
+    val isLinen = themePalette == AppThemePalette.WARM_LINEN
+    val colors = when {
+        isLinen && isDark -> WarmLinenDarkColors
+        isLinen -> WarmLinenLightColors
+        isDark -> DarkColors
+        else -> LightColors
+    }
+    val financeColors = when {
+        isLinen && isDark -> WarmLinenDarkFinanceColors
+        isLinen -> WarmLinenLightFinanceColors
+        isDark -> DarkFinanceColors
+        else -> LightFinanceColors
+    }
+    val typography = if (isLinen) WarmLinenTypography else LedgerlyTypography
+    val shapes = if (isLinen) WarmLinenShapes else LedgerlyShapes
 
     CompositionLocalProvider(LocalFinanceColors provides financeColors) {
         MaterialTheme(
             colorScheme = colors,
-            typography = LedgerlyTypography,
-            shapes = LedgerlyShapes,
+            typography = typography,
+            shapes = shapes,
             content = content
         )
     }

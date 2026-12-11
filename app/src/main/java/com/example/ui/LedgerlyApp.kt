@@ -6,14 +6,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -31,11 +32,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.TransactionEntity
@@ -46,6 +48,7 @@ import com.example.ui.screens.*
 import com.example.ui.theme.LedgerlyTheme
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
+import com.example.ui.theme.PlusJakartaSans
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,7 +155,10 @@ fun LedgerlyApp(viewModel: LedgerlyViewModel) {
         }
     }
 
-    LedgerlyTheme(themePreference = state.settings.themeMode) {
+    LedgerlyTheme(
+        themePreference = state.settings.themeMode,
+        themePalette = state.settings.themePalette
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
@@ -177,7 +183,8 @@ fun LedgerlyApp(viewModel: LedgerlyViewModel) {
                 !state.isPinUnlocked -> {
                     PinLockScreen(
                         userName = state.settings.userName,
-                        onVerifyPin = { pin -> viewModel.unlockWithPin(pin) }
+                        onVerifyPin = { pin -> viewModel.unlockWithPin(pin) },
+                        onSignOut = { viewModel.signOut() }
                     )
                 }
                 else -> {
@@ -207,6 +214,7 @@ private fun MainWorkspaceShell(
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
+    val financeColors = LocalFinanceColors.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val tabStateHolder = rememberSaveableStateHolder()
@@ -216,6 +224,10 @@ private fun MainWorkspaceShell(
     var showTxSheet by remember { mutableStateOf(false) }
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
     var quickTxInitialType by remember { mutableStateOf(TransactionType.EXPENSE) }
+
+    val accountBalances = remember(state.snapshot.accountSummaries) {
+        state.snapshot.accountSummaries.associate { it.account.id to it.currentBalance }
+    }
 
     BackHandler(enabled = drawerState.isOpen || state.currentModule != AppModule.DASHBOARD) {
         if (drawerState.isOpen) {
@@ -230,44 +242,84 @@ private fun MainWorkspaceShell(
 
         val drawerContent: @Composable () -> Unit = {
             ModalDrawerSheet(
-                modifier = Modifier.widthIn(max = 290.dp),
+                modifier = Modifier.widthIn(max = 296.dp),
                 drawerContainerColor = MaterialTheme.colorScheme.surface
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 12.dp)
+                        .padding(vertical = 14.dp)
                 ) {
                     // Brand & Net Worth Drawer Header
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("L", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(financeColors.heroStart)
+                                    .border(1.dp, Color(0xFF2B3832), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "L",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = financeColors.mintAccent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Ledgerly",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "Offline private ledger · ${state.settings.currencyCode}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("Ledgerly", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Net Worth ${Formatters.formatCompactMoney(state.snapshot.netWorth, state.settings.currencyCode)}",
-                                style = MonoTextStyles.smallNumber,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Net worth",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    Formatters.formatCompactMoney(state.snapshot.netWorth, state.settings.currencyCode),
+                                    style = MonoTextStyles.smallNumber,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
                     Spacer(Modifier.height(6.dp))
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
                     Spacer(Modifier.height(10.dp))
 
                     val coreModules = listOf(
@@ -279,15 +331,28 @@ private fun MainWorkspaceShell(
                         AppModule.CATEGORIES, AppModule.SETTINGS
                     )
 
+                    val drawerItemColors = NavigationDrawerItemDefaults.colors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     Text(
                         "Workspace",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = financeColors.onSurfaceMuted,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
                     coreModules.forEach { mod ->
+                        val labelText = when (mod) {
+                            AppModule.DASHBOARD -> "Home"
+                            AppModule.TRANSACTIONS -> "Ledger"
+                            else -> mod.title
+                        }
                         NavigationDrawerItem(
-                            label = { Text(mod.title) },
+                            label = { Text(labelText) },
                             selected = state.currentModule == mod,
                             onClick = {
                                 viewModel.selectModule(mod)
@@ -296,10 +361,16 @@ private fun MainWorkspaceShell(
                             icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
                             badge = {
                                 if (mod == AppModule.BUDGET && state.snapshot.overBudgetCount > 0) {
-                                    Badge { Text("${state.snapshot.overBudgetCount}") }
+                                    Badge(
+                                        containerColor = financeColors.expense,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ) {
+                                        Text("${state.snapshot.overBudgetCount}")
+                                    }
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            colors = drawerItemColors,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 2.dp)
                                 .testTag("drawer_nav_${mod.name.lowercase()}")
@@ -307,13 +378,17 @@ private fun MainWorkspaceShell(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
                     Spacer(Modifier.height(10.dp))
 
                     Text(
                         "Wealth & Tools",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = financeColors.onSurfaceMuted,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
                     wealthModules.forEach { mod ->
@@ -325,7 +400,8 @@ private fun MainWorkspaceShell(
                                 if (!isExpanded) scope.launch { drawerState.close() }
                             },
                             icon = { Icon(iconForModule(mod), contentDescription = mod.title) },
-                            shape = RoundedCornerShape(12.dp),
+                            colors = drawerItemColors,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 2.dp)
                                 .testTag("drawer_nav_${mod.name.lowercase()}")
@@ -340,119 +416,140 @@ private fun MainWorkspaceShell(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 contentWindowInsets = WindowInsets.safeDrawing,
                 topBar = {
-                    TopAppBar(
-                        navigationIcon = {
-                            if (!isExpanded) {
-                                IconButton(
-                                    onClick = { scope.launch { drawerState.open() } },
-                                    modifier = Modifier.testTag("open_drawer_button")
-                                ) {
-                                    Icon(Icons.Default.Menu, contentDescription = "Open navigation menu")
-                                }
-                            }
-                        },
-                        title = {
-                            Text(
-                                text = if (state.currentModule == AppModule.DASHBOARD) "Ledgerly" else state.currentModule.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        actions = {
-                            IconButton(
-                                onClick = { showSearchSheet = true },
-                                modifier = Modifier.testTag("global_search_button")
-                            ) {
-                                Icon(Icons.Default.Search, contentDescription = "Global Search")
-                            }
-                            IconButton(
-                                onClick = { showNotificationsSheet = true },
-                                modifier = Modifier.testTag("notifications_button")
-                            ) {
-                                val count = state.snapshot.notifications.size
-                                BadgedBox(
-                                    badge = {
-                                        if (count > 0) Badge { Text("$count") }
-                                    }
-                                ) {
-                                    Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications")
-                                }
-                            }
-                            Box {
-                                IconButton(
-                                    onClick = { showProfileMenu = true },
-                                    modifier = Modifier.testTag("profile_menu_button")
-                                ) {
-                                    if (state.settings.profilePhotoUri.isNotBlank()) {
-                                        AsyncImage(
-                                            model = state.settings.profilePhotoUri,
-                                            contentDescription = "Profile",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.size(30.dp).clip(CircleShape)
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                state.settings.userName.firstOrNull()?.uppercase() ?: "L",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
+                    Column {
+                        TopAppBar(
+                            navigationIcon = {
+                                if (!isExpanded) {
+                                    IconButton(
+                                        onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.testTag("open_drawer_button")
+                                    ) {
+                                        Icon(Icons.Default.Menu, contentDescription = "Open navigation menu")
                                     }
                                 }
-                                DropdownMenu(
-                                    expanded = showProfileMenu,
-                                    onDismissRequest = { showProfileMenu = false }
+                            },
+                            title = {
+                                val topBarTitle = when (state.currentModule) {
+                                    AppModule.DASHBOARD -> "Ledgerly"
+                                    AppModule.TRANSACTIONS -> "Ledger"
+                                    else -> state.currentModule.title
+                                }
+                                Text(
+                                    text = topBarTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            actions = {
+                                IconButton(
+                                    onClick = { showSearchSheet = true },
+                                    modifier = Modifier.testTag("global_search_button")
                                 ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(state.settings.userName, fontWeight = FontWeight.SemiBold)
-                                                Text(state.settings.userEmail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.Default.Search, contentDescription = "Global Search")
+                                }
+                                IconButton(
+                                    onClick = { showNotificationsSheet = true },
+                                    modifier = Modifier.testTag("notifications_button")
+                                ) {
+                                    val count = state.snapshot.notifications.size
+                                    BadgedBox(
+                                        badge = {
+                                            if (count > 0) {
+                                                Badge(
+                                                    containerColor = financeColors.expense,
+                                                    contentColor = MaterialTheme.colorScheme.onError
+                                                ) {
+                                                    Text("$count")
+                                                }
                                             }
-                                        },
-                                        onClick = { showProfileMenu = false; viewModel.selectModule(AppModule.SETTINGS) }
-                                    )
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = { Text("Quick Add Transaction") },
-                                        leadingIcon = { Icon(Icons.Default.Add, null) },
-                                        onClick = {
-                                            showProfileMenu = false
-                                            editingTx = null
-                                            quickTxInitialType = TransactionType.EXPENSE
-                                            showTxSheet = true
                                         }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Settings") },
-                                        leadingIcon = { Icon(Icons.Default.Settings, null) },
-                                        onClick = { showProfileMenu = false; viewModel.selectModule(AppModule.SETTINGS) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Sign Out") },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                                        onClick = { showProfileMenu = false; viewModel.signOut() }
-                                    )
+                                    ) {
+                                        Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications")
+                                    }
                                 }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background
+                                Box {
+                                    IconButton(
+                                        onClick = { showProfileMenu = true },
+                                        modifier = Modifier.testTag("profile_menu_button")
+                                    ) {
+                                        if (state.settings.profilePhotoUri.isNotBlank()) {
+                                            AsyncImage(
+                                                model = state.settings.profilePhotoUri,
+                                                contentDescription = "Profile",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    state.settings.userName.firstOrNull()?.uppercase() ?: "L",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
+                                    DropdownMenu(
+                                        expanded = showProfileMenu,
+                                        onDismissRequest = { showProfileMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(state.settings.userName, fontWeight = FontWeight.SemiBold)
+                                                    Text(
+                                                        state.settings.userEmail,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            },
+                                            onClick = { showProfileMenu = false; viewModel.selectModule(AppModule.SETTINGS) }
+                                        )
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            text = { Text("Quick Add Transaction") },
+                                            leadingIcon = { Icon(Icons.Default.Add, null) },
+                                            onClick = {
+                                                showProfileMenu = false
+                                                editingTx = null
+                                                quickTxInitialType = TransactionType.EXPENSE
+                                                showTxSheet = true
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Settings") },
+                                            leadingIcon = { Icon(Icons.Default.Settings, null) },
+                                            onClick = { showProfileMenu = false; viewModel.selectModule(AppModule.SETTINGS) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Sign Out") },
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
+                                            onClick = { showProfileMenu = false; viewModel.signOut() }
+                                        )
+                                    }
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background
+                            )
                         )
-                    )
+                        HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
+                    }
                 },
                 bottomBar = {
                     if (!isExpanded) {
                         Column {
-                            HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 0.dp
@@ -478,8 +575,8 @@ private fun MainWorkspaceShell(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
                                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                            unselectedIconColor = financeColors.onSurfaceMuted,
+                                            unselectedTextColor = financeColors.onSurfaceMuted
                                         ),
                                         modifier = Modifier.testTag("bottom_nav_${mod.name.lowercase()}")
                                     )
@@ -500,7 +597,9 @@ private fun MainWorkspaceShell(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                            modifier = Modifier.testTag("quick_add_fab")
+                            modifier = Modifier
+                                .size(56.dp)
+                                .testTag("quick_add_fab")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Add Transaction")
                         }
@@ -646,7 +745,8 @@ private fun MainWorkspaceShell(
             dateFormat = state.settings.dateFormat,
             onSave = viewModel::saveTransaction,
             onDelete = viewModel::deleteTransaction,
-            onDismiss = { showTxSheet = false }
+            onDismiss = { showTxSheet = false },
+            accountBalances = accountBalances
         )
     }
 
@@ -677,81 +777,164 @@ private fun WelcomeSignInScreen(
     var name by remember { mutableStateOf(defaultName) }
     var email by remember { mutableStateOf(defaultEmail) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.Start
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.Center
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = financeColors.heroStart,
-            border = BorderStroke(0.8.dp, financeColors.cardBorder.copy(alpha = 0.25f))
+        Column(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .background(Brush.linearGradient(listOf(financeColors.heroStart, financeColors.heroEnd)))
-                    .padding(24.dp)
+            // Top Charcoal-Ink Monogram Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = financeColors.heroStart,
+                border = BorderStroke(0.8.dp, financeColors.heroOnSurface.copy(alpha = 0.14f))
             ) {
-                Box(
+                Column(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
+                        .background(Brush.linearGradient(listOf(financeColors.heroStart, financeColors.heroEnd)))
+                        .padding(24.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(financeColors.heroOnSurface.copy(alpha = 0.08f))
+                                .border(1.dp, financeColors.heroOnSurface.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "L",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = financeColors.mintAccent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = financeColors.heroOnSurface.copy(alpha = 0.08f),
+                            border = BorderStroke(0.8.dp, financeColors.mintAccent.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = financeColors.mintAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    "Offline-first · Encrypted locally",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = financeColors.mintAccent
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
                     Text(
-                        "L",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        "Ledgerly",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = financeColors.heroOnSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Private personal ledger and wealth manager across accounts, budgets, goals, and investments.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = financeColors.heroMuted
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+            }
+
+            // Outlined Surface Card
+            LedgerlyCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(20.dp)
+            ) {
                 Text(
-                    "Ledgerly",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = financeColors.heroOnSurface
+                    "Set up your workspace",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "Private personal finance across accounts, budgets, goals, debts, and investments.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = financeColors.heroMuted
+                    "Used only to personalise your local ledger and PDF statements.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Full name") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email address") },
+                    placeholder = { Text("Optional") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { onContinue(name.trim(), email.trim()) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("welcome_continue_button")
+                ) {
+                    Text("Continue to Workspace")
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Subtle Offline Footer
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    Icons.Default.Security,
+                    contentDescription = null,
+                    tint = financeColors.onSurfaceMuted,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    "Zero cloud sync · INR (₹) default · Local SQLite vault",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = financeColors.onSurfaceMuted,
+                    textAlign = TextAlign.Center
                 )
             }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("Set up your profile", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Your Name") },
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email (Optional)") },
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = { onContinue(name.trim(), email.trim()) },
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("welcome_continue_button")
-        ) {
-            Text("Continue to Ledgerly")
         }
     }
 }
@@ -759,45 +942,236 @@ private fun WelcomeSignInScreen(
 @Composable
 private fun PinLockScreen(
     userName: String,
-    onVerifyPin: (String) -> Boolean
+    onVerifyPin: (String) -> Boolean,
+    onSignOut: () -> Unit = {}
 ) {
+    val financeColors = LocalFinanceColors.current
     var entered by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
 
-    Column(
+    fun pushDigit(digit: String) {
+        if (entered.length >= 4) return
+        val next = entered + digit
+        entered = next
+        error = false
+        if (next.length == 4) {
+            if (!onVerifyPin(next)) {
+                error = true
+                entered = ""
+            }
+        }
+    }
+
+    val keypadNumeralStyle = remember {
+        TextStyle(
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            fontFeatureSettings = "tnum"
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Default.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
-        Spacer(Modifier.height(14.dp))
-        Text("Unlock Ledgerly", style = MaterialTheme.typography.headlineSmall)
-        Text("Welcome back, $userName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-        OutlinedTextField(
-            value = entered,
-            onValueChange = {
-                if (it.length <= 4) {
-                    entered = it.filter { c -> c.isDigit() }
-                    error = false
-                    if (entered.length == 4) {
-                        if (!onVerifyPin(entered)) {
-                            error = true
-                            entered = ""
+        Column(
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Charcoal-ink 48dp monogram box
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(financeColors.heroStart)
+                    .border(1.dp, financeColors.heroOnSurface.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "L",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = financeColors.mintAccent,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Unlock Ledgerly",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Enter your 4-digit PIN for $userName",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // 4 circular PIN indicator dots
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(4) { idx ->
+                    val filled = idx < entered.length
+                    val dotBg = when {
+                        error -> MaterialTheme.colorScheme.error
+                        filled -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surface
+                    }
+                    val dotBorder = when {
+                        error -> MaterialTheme.colorScheme.error
+                        filled -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(dotBg)
+                            .border(1.5.dp, dotBorder, CircleShape)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier.height(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (error) {
+                    Text(
+                        "Incorrect PIN. Please try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Clean 3x4 circular numeral keypad
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val rows = listOf(
+                    listOf("1", "2", "3"),
+                    listOf("4", "5", "6"),
+                    listOf("7", "8", "9")
+                )
+                rows.forEach { rowDigits ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowDigits.forEach { digit ->
+                            PinDigitKey(
+                                digit = digit,
+                                style = keypadNumeralStyle,
+                                onClick = { pushDigit(digit) }
+                            )
                         }
                     }
                 }
-            },
-            label = { Text("Enter 4-Digit PIN") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            singleLine = true,
-            isError = error,
-            supportingText = { if (error) Text("Incorrect PIN. Please try again.") },
-            modifier = Modifier.widthIn(max = 260.dp)
-        )
+
+                // Bottom row: Clear/Sign out, 0, Backspace
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = {
+                            if (entered.isNotEmpty()) {
+                                entered = ""
+                                error = false
+                            } else {
+                                onSignOut()
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .testTag("pin_clear")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (entered.isNotEmpty()) "Clear" else "Sign out",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    PinDigitKey(
+                        digit = "0",
+                        style = keypadNumeralStyle,
+                        onClick = { pushDigit("0") }
+                    )
+
+                    Surface(
+                        onClick = {
+                            if (entered.isNotEmpty()) {
+                                entered = entered.dropLast(1)
+                            }
+                            error = false
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .testTag("pin_backspace")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Backspace,
+                                contentDescription = "Backspace",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinDigitKey(
+    digit: String,
+    style: TextStyle,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .size(64.dp)
+            .testTag("pin_key_$digit")
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = digit,
+                style = style,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

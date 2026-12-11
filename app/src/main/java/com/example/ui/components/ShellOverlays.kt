@@ -1,11 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
@@ -15,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.domain.Formatters
 import com.example.domain.NotificationSeverity
@@ -60,7 +58,11 @@ fun GlobalSearchSheet(
         else state.investments.filter { it.name.lowercase().contains(q) || it.investmentType.label.lowercase().contains(q) }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -68,7 +70,7 @@ fun GlobalSearchSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text("Quick Search", style = MaterialTheme.typography.titleLarge)
+            Text("Quick search", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query,
@@ -82,6 +84,7 @@ fun GlobalSearchSheet(
                         }
                     }
                 },
+                shape = RoundedCornerShape(12.dp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -102,7 +105,7 @@ fun GlobalSearchSheet(
                 if (matchedTxs.isNotEmpty()) {
                     item {
                         Text(
-                            if (q.isEmpty()) "Recent Transactions" else "Transactions",
+                            if (q.isEmpty()) "Recent transactions" else "Transactions",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -117,7 +120,7 @@ fun GlobalSearchSheet(
                     }
                 }
                 if (matchedGoals.isNotEmpty()) {
-                    item { Text("Savings Goals", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+                    item { Text("Savings goals", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
                     items(matchedGoals) { g ->
                         SearchRow(
                             title = g.name,
@@ -128,7 +131,7 @@ fun GlobalSearchSheet(
                     }
                 }
                 if (matchedDebts.isNotEmpty()) {
-                    item { Text("Debts & Loans", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+                    item { Text("Debts & loans", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
                     items(matchedDebts) { d ->
                         SearchRow(
                             title = d.name,
@@ -167,20 +170,27 @@ fun GlobalSearchSheet(
 
 @Composable
 private fun SearchRow(title: String, subtitle: String, trailing: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val financeColors = LocalFinanceColors.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = financeColors.surfaceLow,
+        border = BorderStroke(0.8.dp, financeColors.cardBorder),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(trailing, style = MonoTextStyles.rowAmount, color = MaterialTheme.colorScheme.onSurface)
         }
-        Text(trailing, style = MonoTextStyles.rowAmount, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -194,7 +204,11 @@ fun NotificationsSheet(
     val financeColors = LocalFinanceColors.current
     val items = state.snapshot.notifications
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -202,7 +216,7 @@ fun NotificationsSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text("Financial Alerts & Insights", style = MaterialTheme.typography.titleLarge)
+            Text("Financial alerts & insights", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Real-time budget alerts, bill reminders, and goal milestones",
                 style = MaterialTheme.typography.bodySmall,
@@ -236,8 +250,8 @@ fun NotificationsSheet(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(bg),
                                     contentAlignment = Alignment.Center
                                 ) {

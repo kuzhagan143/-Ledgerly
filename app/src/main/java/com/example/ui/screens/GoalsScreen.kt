@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.Formatters
@@ -44,9 +46,11 @@ fun GoalsScreen(
     var contributingGoal by remember { mutableStateOf<GoalEntity?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
 
-    val totalSaved = state.goals.sumOf { it.savedAmount }
-    val totalTarget = state.goals.sumOf { it.targetAmount }
-    val completedCount = state.goals.count { it.savedAmount >= it.targetAmount && it.targetAmount > 0 }
+    val totalSaved = remember(state.goals) { state.goals.sumOf { it.savedAmount } }
+    val totalTarget = remember(state.goals) { state.goals.sumOf { it.targetAmount } }
+    val fundedRatio = if (totalTarget > 0.0) (totalSaved / totalTarget).coerceIn(0.0, 1.0) else 0.0
+    val fundedPercent = if (totalTarget > 0.0) ((totalSaved / totalTarget) * 100.0).toInt().coerceAtLeast(0) else 0
+    val goalCountLabel = if (state.goals.size == 1) "1 goal" else "${state.goals.size} goals"
 
     LazyColumn(
         modifier = modifier
@@ -55,30 +59,78 @@ fun GoalsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Total Saved KPI Summary Card
         item {
             LedgerlyCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Total saved across $goalCountLabel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = Formatters.formatMoney(totalSaved, currency),
+                            style = MonoTextStyles.heroAmount,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Surface(
+                        color = financeColors.incomeBg,
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = "$fundedPercent% funded",
+                            style = MonoTextStyles.smallNumber,
+                            color = financeColors.income,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                AnimatedFinanceProgressBar(
+                    progress = fundedRatio.toFloat(),
+                    color = financeColors.income
+                )
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
+                Spacer(Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Savings goals progress", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        Text(Formatters.formatMoney(totalSaved, currency), style = MonoTextStyles.heroAmount)
                         Text(
-                            "of ${Formatters.formatMoney(totalTarget, currency)} target • $completedCount completed",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "Combined target",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = Formatters.formatMoney(totalTarget, currency),
+                            style = MonoTextStyles.rowAmount,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Button(
                         onClick = { editingGoal = null; showGoalEditor = true },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         modifier = Modifier.testTag("add_goal_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Goal")
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("New Goal", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -95,105 +147,192 @@ fun GoalsScreen(
                 )
             }
         } else {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Active goals",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${state.goals.size} active",
+                        style = MonoTextStyles.smallNumber,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             items(state.goals, key = { it.id }) { goal ->
                 val pct = if (goal.targetAmount > 0.0) (goal.savedAmount / goal.targetAmount).coerceIn(0.0, 1.0) else 0.0
+                val pctInt = if (goal.targetAmount > 0.0) ((goal.savedAmount / goal.targetAmount) * 100.0).toInt().coerceAtLeast(0) else 0
                 val remaining = (goal.targetAmount - goal.savedAmount).coerceAtLeast(0.0)
                 val isComplete = goal.savedAmount >= goal.targetAmount && goal.targetAmount > 0.0
+                val accentColor = if (isComplete) financeColors.income else Color(goal.colorHex)
                 val logs = remember(state.goalContributions, goal.id) {
                     state.goalContributions.filter { it.goalId == goal.id }.take(3)
                 }
 
                 LedgerlyCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CategoryIconBadge(iconKey = goal.iconKey, colorHex = goal.colorHex, sizeDp = 44)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryIconBadge(iconKey = goal.iconKey, colorHex = goal.colorHex, sizeDp = 40)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(goal.name, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = goal.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 if (isComplete) {
-                                    Surface(color = financeColors.incomeBg, shape = RoundedCornerShape(6.dp)) {
+                                    Surface(color = financeColors.incomeBg, shape = CircleShape) {
                                         Text(
-                                            "COMPLETED",
+                                            text = "Completed",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = financeColors.income,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
                             }
-                            if (goal.description.isNotBlank()) {
-                                Text(goal.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                             Text(
-                                "Target date: ${Formatters.formatDate(goal.targetDateMillis, state.settings.dateFormat)}",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Target: ${Formatters.formatDate(goal.targetDateMillis, state.settings.dateFormat)}",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (goal.description.isNotBlank()) {
+                                Text(
+                                    text = goal.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        IconButton(onClick = { editingGoal = goal; showGoalEditor = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit goal", modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { pendingDeleteId = goal.id }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete goal", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    AnimatedFinanceProgressBar(progress = pct.toFloat(), color = Color(goal.colorHex))
-                    Spacer(Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            "${Formatters.formatMoney(goal.savedAmount, currency)} (${(pct * 100).toInt()}%)",
+                            text = "$pctInt%",
                             style = MonoTextStyles.rowAmount,
-                            color = Color(goal.colorHex)
+                            color = accentColor
                         )
-                        Text(
-                            if (isComplete) "Goal reached!" else "${Formatters.formatMoney(remaining, currency)} to go",
-                            style = MonoTextStyles.smallNumber,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        IconButton(
+                            onClick = { editingGoal = goal; showGoalEditor = true },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Edit goal",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { pendingDeleteId = goal.id },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "Delete goal",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Text(
-                            "Target: ${Formatters.formatMoney(goal.targetAmount, currency)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FilledTonalButton(onClick = { contributingGoal = goal }) {
-                            Icon(Icons.Default.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Contribute")
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = Formatters.formatMoney(goal.savedAmount, currency),
+                                style = MonoTextStyles.kpiAmount,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "of ${Formatters.formatMoney(goal.targetAmount, currency)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 1.dp)
+                            )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isComplete) "Goal reached" else "${Formatters.formatCompactMoney(remaining, currency)} left",
+                            style = MonoTextStyles.smallNumber,
+                            color = if (isComplete) financeColors.income else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    AnimatedFinanceProgressBar(progress = pct.toFloat(), color = accentColor)
+
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { contributingGoal = goal },
+                        shape = CircleShape,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add Contribution", style = MaterialTheme.typography.labelLarge)
                     }
 
                     if (logs.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
                         Spacer(Modifier.height(8.dp))
-                        Text("Recent Contributions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = "Recent contributions",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Spacer(Modifier.height(4.dp))
                         logs.forEach { log ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "${Formatters.formatShortDate(log.dateMillis)} • ${log.note.ifBlank { "Contribution" }}",
+                                    text = "${Formatters.formatShortDate(log.dateMillis)} · ${log.note.ifBlank { "Contribution" }}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "+${Formatters.formatMoney(log.amount, currency)}",
+                                    text = "+${Formatters.formatMoney(log.amount, currency)}",
                                     style = MonoTextStyles.smallNumber,
                                     color = financeColors.income,
                                     fontWeight = FontWeight.SemiBold
@@ -251,7 +390,7 @@ private fun GoalEditorDialog(
     var savedText by remember { mutableStateOf(editing?.savedAmount?.toString() ?: "0") }
     var monthsAhead by remember { mutableStateOf("12") }
     var iconKey by remember { mutableStateOf(editing?.iconKey ?: "savings") }
-    var colorHex by remember { mutableLongStateOf(editing?.colorHex ?: 0xFF057A55) }
+    var colorHex by remember { mutableLongStateOf(editing?.colorHex ?: 0xFF0C5E44) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(

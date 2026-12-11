@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,7 +25,9 @@ import com.example.ui.LedgerlyUiState
 import com.example.ui.components.*
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
+import java.util.Calendar
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     state: LedgerlyUiState,
@@ -39,6 +44,7 @@ fun TransactionsScreen(
     var categoryFilterId by remember { mutableStateOf("") }
     var dateRange by remember { mutableStateOf(DateRangeFilter.ALL_TIME) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
+    var csvMenuExpanded by remember { mutableStateOf(false) }
 
     val currency = state.settings.currencyCode
     val financeColors = LocalFinanceColors.current
@@ -49,6 +55,9 @@ fun TransactionsScreen(
     val categoryLowerMap = remember(state.categories) { state.categories.associate { it.id to it.name.lowercase() } }
     val accountLowerMap = remember(state.accounts) { state.accounts.associate { it.id to it.name.lowercase() } }
     val dateBounds = remember(dateRange) { FinancialCalculator.dateRangeBounds(dateRange) }
+    val typeFilterItems = remember {
+        listOf<TransactionType?>(null, TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER)
+    }
 
     val filtered = remember(
         state.transactions, searchQuery, typeFilter, accountFilterId, categoryFilterId,
@@ -73,7 +82,23 @@ fun TransactionsScreen(
     val filteredIncome = remember(filtered) { filtered.filter { it.txType == TransactionType.INCOME }.sumOf { it.amount } }
     val filteredExpense = remember(filtered) { filtered.filter { it.txType == TransactionType.EXPENSE }.sumOf { it.amount } }
     val groupedByDate = remember(filtered, state.settings.dateFormat) {
-        filtered.groupBy { Formatters.formatDate(it.dateMillis, state.settings.dateFormat) }.entries.toList()
+        val cal = Calendar.getInstance()
+        val todayYear = cal.get(Calendar.YEAR)
+        val todayDay = cal.get(Calendar.DAY_OF_YEAR)
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val yesterdayYear = cal.get(Calendar.YEAR)
+        val yesterdayDay = cal.get(Calendar.DAY_OF_YEAR)
+
+        filtered.groupBy { tx ->
+            cal.timeInMillis = tx.dateMillis
+            val y = cal.get(Calendar.YEAR)
+            val d = cal.get(Calendar.DAY_OF_YEAR)
+            when {
+                y == todayYear && d == todayDay -> "Today"
+                y == yesterdayYear && d == yesterdayDay -> "Yesterday"
+                else -> Formatters.formatDate(tx.dateMillis, state.settings.dateFormat)
+            }
+        }.entries.toList()
     }
 
     LazyColumn(
@@ -83,14 +108,31 @@ fun TransactionsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Search & CSV Actions
+        // Search Pill Bar
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(0.8.dp, financeColors.cardBorder)
+            ) {
+                TextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search description, category, notes...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search transactions") },
+                    placeholder = {
+                        Text(
+                            text = "Search merchant, note, or account",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search transactions",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
@@ -99,66 +141,103 @@ fun TransactionsScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("tx_search_input")
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tx_search_input")
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onImportCsv,
-                        modifier = Modifier.weight(1f).testTag("csv_import_button")
-                    ) {
-                        Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Import CSV")
-                    }
-                    OutlinedButton(
-                        onClick = onExportCsv,
-                        modifier = Modifier.weight(1f).testTag("csv_export_button")
-                    ) {
-                        Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Export CSV")
-                    }
-                }
             }
         }
 
-        // Filter Chips: Type + Date
+        // Type Filter Strip + Account/Category/CSV Compact Controls + Date Strip
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactFilterPillStrip(
-                    items = listOf<TransactionType?>(null) + TransactionType.entries,
+                    items = typeFilterItems,
                     selectedItem = typeFilter,
-                    label = { it?.label ?: "All Types" },
+                    label = { it?.label ?: "All" },
                     tagForItem = { "tx_filter_${it?.name?.lowercase() ?: "all"}" },
                     onSelect = { typeFilter = if (typeFilter == it && it != null) null else it }
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        SelectorField(
-                            label = "Account",
-                            selectedText = accountMap[accountFilterId]?.name ?: "All Accounts",
-                            options = accountOptions,
-                            optionLabel = { id -> if (id.isEmpty()) "All Accounts" else (accountMap[id]?.name ?: "") },
-                            onSelect = { accountFilterId = it }
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        SelectorField(
-                            label = "Category",
-                            selectedText = categoryMap[categoryFilterId]?.name ?: "All Categories",
-                            options = categoryOptions,
-                            optionLabel = { id -> if (id.isEmpty()) "All Categories" else (categoryMap[id]?.name ?: "") },
-                            onSelect = { categoryFilterId = it }
-                        )
+                    CompactFilterDropdownPill(
+                        selectedLabel = accountMap[accountFilterId]?.name ?: "All accounts",
+                        isFiltered = accountFilterId.isNotEmpty(),
+                        options = accountOptions,
+                        optionLabel = { id -> if (id.isEmpty()) "All accounts" else (accountMap[id]?.name ?: "") },
+                        onSelect = { accountFilterId = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactFilterDropdownPill(
+                        selectedLabel = categoryMap[categoryFilterId]?.name ?: "All categories",
+                        isFiltered = categoryFilterId.isNotEmpty(),
+                        options = categoryOptions,
+                        optionLabel = { id -> if (id.isEmpty()) "All categories" else (categoryMap[id]?.name ?: "") },
+                        onSelect = { categoryFilterId = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box {
+                        Surface(
+                            onClick = { csvMenuExpanded = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(0.8.dp, financeColors.cardBorder),
+                            modifier = Modifier.testTag("csv_menu_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreHoriz,
+                                    contentDescription = "CSV options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "CSV",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = csvMenuExpanded,
+                            onDismissRequest = { csvMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Import CSV") },
+                                leadingIcon = { Icon(Icons.Default.FileUpload, contentDescription = null) },
+                                onClick = {
+                                    csvMenuExpanded = false
+                                    onImportCsv()
+                                },
+                                modifier = Modifier.testTag("csv_import_button")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export CSV") },
+                                leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
+                                onClick = {
+                                    csvMenuExpanded = false
+                                    onExportCsv()
+                                },
+                                modifier = Modifier.testTag("csv_export_button")
+                            )
+                        }
                     }
                 }
 
@@ -181,7 +260,10 @@ fun TransactionsScreen(
                 ) {
                     Column {
                         Text("Showing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${filtered.size} entries", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("Income", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -207,6 +289,21 @@ fun TransactionsScreen(
             }
         } else {
             items(groupedByDate, key = { it.key }) { (dateLabel, dayTxs) ->
+                val dayIncome = dayTxs.filter { it.txType == TransactionType.INCOME }.sumOf { it.amount }
+                val dayExpense = dayTxs.filter { it.txType == TransactionType.EXPENSE }.sumOf { it.amount }
+                val dayTransfer = dayTxs.filter { it.txType == TransactionType.TRANSFER }.sumOf { it.amount }
+                val dayNet = dayIncome - dayExpense
+                val (daySummaryText, daySummaryColor) = when {
+                    dayIncome == 0.0 && dayExpense == 0.0 && dayTransfer > 0.0 ->
+                        "${Formatters.formatMoney(dayTransfer, currency)} moved" to MaterialTheme.colorScheme.onSurfaceVariant
+                    dayNet > 0.0 ->
+                        "+${Formatters.formatMoney(dayNet, currency)}" to financeColors.income
+                    dayNet < 0.0 ->
+                        "-${Formatters.formatMoney(-dayNet, currency)}" to financeColors.expense
+                    else ->
+                        Formatters.formatMoney(0.0, currency) to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier
@@ -221,9 +318,9 @@ fun TransactionsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${dayTxs.size} ${if (dayTxs.size == 1) "entry" else "entries"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = daySummaryText,
+                            style = MonoTextStyles.smallNumber,
+                            color = daySummaryColor
                         )
                     }
 
@@ -245,19 +342,22 @@ fun TransactionsScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onEditTransaction(tx) }
-                                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                                    .combinedClickable(
+                                        onClick = { onEditTransaction(tx) },
+                                        onLongClick = { pendingDeleteId = tx.id }
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     CategoryIconBadge(
                                         iconKey = if (tx.txType == TransactionType.TRANSFER) "payments" else (cat?.iconKey ?: "category"),
                                         colorHex = if (tx.txType == TransactionType.TRANSFER) 0xFF1D5B8C else (cat?.colorHex ?: 0xFF5C6560),
-                                        sizeDp = 36
+                                        sizeDp = 40
                                     )
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            tx.description,
+                                            text = tx.description,
                                             style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -266,10 +366,15 @@ fun TransactionsScreen(
                                             "${acc?.name ?: "Account"} → ${toAcc?.name ?: "Account"}"
                                         } else {
                                             val sub = if (tx.subcategory.isNotBlank()) " › ${tx.subcategory}" else ""
-                                            "${cat?.name ?: tx.txType.label}$sub • ${acc?.name ?: ""}"
+                                            val accLabel = acc?.name.orEmpty()
+                                            if (accLabel.isNotBlank()) {
+                                                "${cat?.name ?: tx.txType.label}$sub · $accLabel"
+                                            } else {
+                                                "${cat?.name ?: tx.txType.label}$sub"
+                                            }
                                         }
                                         Text(
-                                            "$detailLine • ${tx.method.label}",
+                                            text = detailLine,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -278,7 +383,7 @@ fun TransactionsScreen(
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "$prefix${Formatters.formatMoney(tx.amount, currency)}",
+                                        text = "$prefix${Formatters.formatMoney(tx.amount, currency)}",
                                         style = MonoTextStyles.rowAmount,
                                         color = amountColor
                                     )
@@ -288,7 +393,7 @@ fun TransactionsScreen(
                                         modifier = Modifier.size(28.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.DeleteOutline,
+                                            imageVector = Icons.Default.DeleteOutline,
                                             contentDescription = "Delete",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
@@ -298,12 +403,12 @@ fun TransactionsScreen(
                                 if (tx.notes.isNotBlank()) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        tx.notes,
+                                        text = tx.notes,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(start = 48.dp)
+                                        modifier = Modifier.padding(start = 52.dp)
                                     )
                                 }
                             }
@@ -311,7 +416,7 @@ fun TransactionsScreen(
                                 HorizontalDivider(
                                     thickness = 0.7.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
-                                    modifier = Modifier.padding(start = 62.dp, end = 14.dp)
+                                    modifier = Modifier.padding(start = 66.dp, end = 14.dp)
                                 )
                             }
                         }
@@ -331,5 +436,64 @@ fun TransactionsScreen(
             },
             onDismiss = { pendingDeleteId = null }
         )
+    }
+}
+
+@Composable
+private fun <T> CompactFilterDropdownPill(
+    selectedLabel: String,
+    isFiltered: Boolean,
+    options: List<T>,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val financeColors = LocalFinanceColors.current
+
+    Box(modifier = modifier) {
+        Surface(
+            onClick = { expanded = true },
+            shape = CircleShape,
+            color = if (isFiltered) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface,
+            border = if (isFiltered) null else BorderStroke(0.8.dp, financeColors.cardBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = selectedLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isFiltered) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = selectedLabel,
+                    tint = if (isFiltered) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel(item)) },
+                    onClick = {
+                        onSelect(item)
+                        expanded = false
+                    }
+                )
+            }
+        }
     }
 }

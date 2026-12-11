@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -99,11 +100,20 @@ fun DashboardScreen(
             }
         }
 
-        // Net Worth & Balance Editorial Hero Card
+        // Charcoal-Ink Net Worth Hero Card
         item {
+            val totalAssets = snap.totalBalance + snap.totalInvestmentValue
+            val heroTrendColor = if (snap.savingsRatePercent >= 0) financeColors.mintAccent else Color(0xFFFB7185)
+            val heroPillBg = if (financeColors.isDark) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            } else {
+                Color.White.copy(alpha = 0.10f)
+            }
+            val signPrefix = if (snap.savingsRatePercent >= 0) "+" else ""
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = MaterialTheme.shapes.large,
                 color = financeColors.heroStart,
                 border = BorderStroke(0.8.dp, financeColors.cardBorder.copy(alpha = 0.25f))
             ) {
@@ -115,56 +125,84 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Net worth",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = financeColors.heroMuted
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = Formatters.formatMoney(snap.netWorth, currency),
-                                style = MonoTextStyles.heroAmount,
-                                color = financeColors.heroOnSurface
-                            )
-                        }
+                        Text(
+                            text = "Total net worth",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = financeColors.heroMuted
+                        )
                         Surface(
-                            color = Color.White.copy(alpha = 0.1f),
+                            color = heroPillBg,
                             shape = CircleShape
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (snap.savingsRatePercent >= 0) financeColors.income else financeColors.expense)
+                                Icon(
+                                    imageVector = if (snap.savingsRatePercent >= 0) {
+                                        Icons.AutoMirrored.Filled.TrendingUp
+                                    } else {
+                                        Icons.AutoMirrored.Filled.TrendingDown
+                                    },
+                                    contentDescription = null,
+                                    tint = heroTrendColor,
+                                    modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(5.dp))
                                 Text(
-                                    text = "${"%.1f".format(snap.savingsRatePercent)}% saved",
+                                    text = "$signPrefix${"%.1f".format(snap.savingsRatePercent)}% saved",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = financeColors.heroOnSurface
+                                    color = heroTrendColor
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = Formatters.formatMoney(snap.netWorth, currency),
+                        style = MonoTextStyles.heroAmount,
+                        color = financeColors.heroOnSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Income ${Formatters.formatCompactMoney(snap.totalIncome, currency)} · Expense ${Formatters.formatCompactMoney(snap.totalExpenses, currency)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = financeColors.heroMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.White.copy(alpha = 0.15f))
                     Spacer(Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        HeroSubMetric("Cash", Formatters.formatCompactMoney(snap.totalBalance, currency), financeColors.heroOnSurface, financeColors.heroMuted)
-                        HeroSubMetric("Invested", Formatters.formatCompactMoney(snap.totalInvestmentValue, currency), financeColors.heroOnSurface, financeColors.heroMuted)
-                        HeroSubMetric("Debt", Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency), financeColors.heroOnSurface, financeColors.heroMuted)
+                        HeroSubMetric(
+                            label = "Assets",
+                            value = Formatters.formatCompactMoney(totalAssets, currency),
+                            textColor = financeColors.heroOnSurface,
+                            labelColor = financeColors.heroMuted
+                        )
+                        HeroSubMetric(
+                            label = "Cash",
+                            value = Formatters.formatCompactMoney(snap.totalBalance, currency),
+                            textColor = financeColors.heroOnSurface,
+                            labelColor = financeColors.heroMuted
+                        )
+                        HeroSubMetric(
+                            label = "Liabilities",
+                            value = Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency),
+                            textColor = if (snap.totalOutstandingDebt > 0) Color(0xFFFB7185) else financeColors.heroOnSurface,
+                            labelColor = financeColors.heroMuted
+                        )
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -195,11 +233,46 @@ fun DashboardScreen(
             }
         }
 
+        // Wealth Shortcut Pills Row
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WealthShortcutPill(
+                    label = "Goals",
+                    value = "${state.goals.size} active",
+                    icon = Icons.Default.Flag,
+                    iconTint = financeColors.income,
+                    onClick = { onNavigate(AppModule.GOALS) },
+                    modifier = Modifier.weight(1f)
+                )
+                WealthShortcutPill(
+                    label = "Debts",
+                    value = Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency),
+                    icon = Icons.Default.CreditCard,
+                    iconTint = financeColors.expense,
+                    onClick = { onNavigate(AppModule.DEBTS) },
+                    modifier = Modifier.weight(1f)
+                )
+                WealthShortcutPill(
+                    label = "Portfolio",
+                    value = Formatters.formatCompactMoney(snap.totalInvestmentValue, currency),
+                    icon = Icons.Default.PieChart,
+                    iconTint = financeColors.transfer,
+                    onClick = { onNavigate(AppModule.INVESTMENTS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
         // 2x2 KPI Summary Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     KpiMetricCard(
@@ -209,7 +282,9 @@ fun DashboardScreen(
                         tint = financeColors.income,
                         tintBg = financeColors.incomeBg,
                         subtext = state.dateFilter.label,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = { onNavigate(AppModule.TRANSACTIONS) }
                     )
                     KpiMetricCard(
@@ -219,12 +294,16 @@ fun DashboardScreen(
                         tint = financeColors.expense,
                         tintBg = financeColors.expenseBg,
                         subtext = state.dateFilter.label,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = { onNavigate(AppModule.TRANSACTIONS) }
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     KpiMetricCard(
@@ -234,7 +313,9 @@ fun DashboardScreen(
                         tint = if (snap.monthlySavings >= 0) financeColors.income else financeColors.expense,
                         tintBg = if (snap.monthlySavings >= 0) financeColors.incomeBg else financeColors.expenseBg,
                         subtext = "Rate ${"%.1f".format(snap.savingsRatePercent)}%",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = { onNavigate(AppModule.ANALYTICS) }
                     )
                     KpiMetricCard(
@@ -244,46 +325,67 @@ fun DashboardScreen(
                         tint = financeColors.transfer,
                         tintBg = financeColors.transferBg,
                         subtext = "${state.accounts.size} active",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = { onNavigate(AppModule.ACCOUNTS) }
-                    )
-                }
-                // Quick 1-tap Wealth Shortcuts
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    WealthShortcutPill(
-                        label = "Goals",
-                        value = "${state.goals.size}",
-                        icon = Icons.Default.Flag,
-                        onClick = { onNavigate(AppModule.GOALS) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WealthShortcutPill(
-                        label = "Debts",
-                        value = Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency),
-                        icon = Icons.Default.CreditCard,
-                        onClick = { onNavigate(AppModule.DEBTS) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WealthShortcutPill(
-                        label = "Portfolio",
-                        value = Formatters.formatCompactMoney(snap.totalInvestmentValue, currency),
-                        icon = Icons.AutoMirrored.Filled.TrendingUp,
-                        onClick = { onNavigate(AppModule.INVESTMENTS) },
-                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // Income vs Expenses Chart
+        // Spending by Category Donut Card
+        item {
+            LedgerlyCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Spending by category",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = state.dateFilter.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = Formatters.formatMoney(snap.totalExpenses, currency),
+                            style = MonoTextStyles.rowAmount,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Categories",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onNavigate(AppModule.CATEGORIES) }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                InteractiveDonutChart(
+                    slices = donutSlices,
+                    totalLabel = "Expenses",
+                    currencyCode = currency
+                )
+            }
+        }
+
+        // Cash Flow Trend Card
         item {
             LedgerlyCard {
                 SectionHeader(
-                    title = "Income vs Expenses",
-                    subtitle = "6-month cash flow performance",
+                    title = "Cash flow trend",
+                    subtitle = "Income vs Expense",
                     actionLabel = "Analytics",
                     onAction = { onNavigate(AppModule.ANALYTICS) }
                 )
@@ -295,31 +397,13 @@ fun DashboardScreen(
             }
         }
 
-        // Expense Breakdown by Category Donut
-        item {
-            LedgerlyCard {
-                SectionHeader(
-                    title = "Expense Breakdown",
-                    subtitle = "By category • ${state.dateFilter.label}",
-                    actionLabel = "Categories",
-                    onAction = { onNavigate(AppModule.CATEGORIES) }
-                )
-                Spacer(Modifier.height(12.dp))
-                InteractiveDonutChart(
-                    slices = donutSlices,
-                    totalLabel = "Expenses",
-                    currencyCode = currency
-                )
-            }
-        }
-
         // Upcoming Bills
         item {
             LedgerlyCard {
                 SectionHeader(
-                    title = "Upcoming Bills",
+                    title = "Upcoming bills",
                     subtitle = "${snap.upcomingBills.size} pending scheduled payments",
-                    actionLabel = "+ Add Bill",
+                    actionLabel = "+ Add bill",
                     onAction = { showAddBillDialog = true }
                 )
                 Spacer(Modifier.height(10.dp))
@@ -330,23 +414,25 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        topBills.forEach { bill ->
+                    Column {
+                        topBills.forEachIndexed { idx, bill ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val cat = categoryMap[bill.categoryId]
                                 CategoryIconBadge(
                                     iconKey = cat?.iconKey ?: "receipt_long",
-                                    colorHex = cat?.colorHex ?: 0xFF057A55,
+                                    colorHex = cat?.colorHex ?: 0xFF0C5E44,
                                     sizeDp = 38
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(bill.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        "Due ${Formatters.formatDate(bill.dueDateMillis, state.settings.dateFormat)} • ${bill.recurrence}",
+                                        "Due ${Formatters.formatDate(bill.dueDateMillis, state.settings.dateFormat)} · ${bill.recurrence}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -358,9 +444,16 @@ fun DashboardScreen(
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                         modifier = Modifier.height(28.dp)
                                     ) {
-                                        Text("Pay Now", style = MaterialTheme.typography.labelSmall)
+                                        Text("Pay now", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
+                            }
+                            if (idx < topBills.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.7.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.padding(start = 50.dp)
+                                )
                             }
                         }
                     }
@@ -372,7 +465,7 @@ fun DashboardScreen(
         item {
             LedgerlyCard {
                 SectionHeader(
-                    title = "Budget Progress",
+                    title = "Budget progress",
                     subtitle = Formatters.formatMonthLabel(currMonth),
                     actionLabel = "Manage",
                     onAction = { onNavigate(AppModule.BUDGET) }
@@ -420,9 +513,9 @@ fun DashboardScreen(
         item {
             LedgerlyCard {
                 SectionHeader(
-                    title = "Financial Goals",
+                    title = "Financial goals",
                     subtitle = "${state.goals.size} active savings targets",
-                    actionLabel = "All Goals",
+                    actionLabel = "All goals",
                     onAction = { onNavigate(AppModule.GOALS) }
                 )
                 Spacer(Modifier.height(12.dp))
@@ -439,7 +532,7 @@ fun DashboardScreen(
                                 ) {
                                     Text(goal.name, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "${(pct * 100).toInt().coerceAtMost(100)}% • ${Formatters.formatCompactMoney(goal.savedAmount, currency)}",
+                                        "${(pct * 100).toInt().coerceAtMost(100)}% · ${Formatters.formatCompactMoney(goal.savedAmount, currency)}",
                                         style = MonoTextStyles.smallNumber,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -456,15 +549,19 @@ fun DashboardScreen(
         // Debt Overview & Investment Portfolio Summary side by side
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LedgerlyCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { onNavigate(AppModule.DEBTS) },
                     contentPadding = PaddingValues(14.dp)
                 ) {
-                    Text("Debt Overview", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Debt overview", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         Formatters.formatCompactMoney(snap.totalOutstandingDebt, currency),
@@ -473,14 +570,16 @@ fun DashboardScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${snap.debtRepaidPercent.toInt()}% repaid • ${state.debts.size} loans",
+                        "${snap.debtRepaidPercent.toInt()}% repaid · ${state.debts.size} loans",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 LedgerlyCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { onNavigate(AppModule.INVESTMENTS) },
                     contentPadding = PaddingValues(14.dp)
                 ) {
@@ -495,7 +594,7 @@ fun DashboardScreen(
                     val pnlColor = if (snap.totalInvestmentPnL >= 0) financeColors.income else financeColors.expense
                     val sign = if (snap.totalInvestmentRoiPercent >= 0) "+" else ""
                     Text(
-                        "$sign${"%.1f".format(snap.totalInvestmentRoiPercent)}% ROI",
+                        "$sign${"%.1f".format(snap.totalInvestmentRoiPercent)}% return",
                         style = MaterialTheme.typography.bodySmall,
                         color = pnlColor,
                         fontWeight = FontWeight.SemiBold
@@ -504,20 +603,24 @@ fun DashboardScreen(
             }
         }
 
-        // Recent Transactions
+        // Recent Transactions Grouped Card
         item {
-            LedgerlyCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(
-                    title = "Recent Transactions",
+                    title = "Recent transactions",
                     subtitle = "Latest activity across accounts",
                     actionLabel = "See All",
                     onAction = { onNavigate(AppModule.TRANSACTIONS) }
                 )
-                Spacer(Modifier.height(8.dp))
-                if (recentTransactions.isEmpty()) {
-                    Text("No transactions recorded yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Column {
+                LedgerlyCard(contentPadding = PaddingValues(0.dp)) {
+                    if (recentTransactions.isEmpty()) {
+                        Text(
+                            text = "No transactions recorded yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
                         recentTransactions.forEachIndexed { idx, tx ->
                             val cat = categoryMap[tx.categoryId]
                             val acc = accountMap[tx.accountId]
@@ -535,41 +638,61 @@ fun DashboardScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
                                     .clickable { onEditTransaction(tx) }
-                                    .padding(vertical = 8.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CategoryIconBadge(
                                     iconKey = if (tx.txType == TransactionType.TRANSFER) "payments" else (cat?.iconKey ?: "category"),
                                     colorHex = if (tx.txType == TransactionType.TRANSFER) 0xFF1D5B8C else (cat?.colorHex ?: 0xFF5C6560),
-                                    sizeDp = 36
+                                    sizeDp = 40
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(tx.description, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = tx.description,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     val sub = if (tx.txType == TransactionType.TRANSFER) {
                                         "${acc?.name ?: "Account"} → ${toAcc?.name ?: "Account"}"
                                     } else {
-                                        "${cat?.name ?: tx.txType.label} • ${acc?.name ?: ""}"
+                                        val accLabel = acc?.name.orEmpty()
+                                        if (accLabel.isNotBlank()) {
+                                            "${cat?.name ?: tx.txType.label} · $accLabel"
+                                        } else {
+                                            cat?.name ?: tx.txType.label
+                                        }
                                     }
-                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        "$prefix${Formatters.formatMoney(tx.amount, currency)}",
+                                        text = "$prefix${Formatters.formatMoney(tx.amount, currency)}",
                                         style = MonoTextStyles.rowAmount,
                                         color = amountColor
                                     )
                                     Text(
-                                        Formatters.formatShortDate(tx.dateMillis),
+                                        text = Formatters.formatShortDate(tx.dateMillis),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                             if (idx < recentTransactions.lastIndex) {
-                                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                                HorizontalDivider(
+                                    thickness = 0.7.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.padding(start = 66.dp, end = 14.dp)
+                                )
                             }
                         }
                     }
@@ -604,36 +727,56 @@ private fun HeroSubMetric(label: String, value: String, textColor: Color, labelC
 private fun WealthShortcutPill(
     label: String,
     value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
+    iconTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LedgerlyCard(
-        modifier = modifier,
+    Surface(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+        modifier = modifier,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.8.dp, LocalFinanceColors.current.cardBorder)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    style = MonoTextStyles.smallNumber,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(value, style = MonoTextStyles.smallNumber, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun HeroQuickPill(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
         modifier = modifier.height(38.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = CircleShape,
         color = Color.White.copy(alpha = 0.12f)
     ) {
         Row(

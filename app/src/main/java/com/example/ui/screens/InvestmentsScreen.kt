@@ -1,12 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.Formatters
@@ -48,6 +54,11 @@ fun InvestmentsScreen(
     var updatingValueInv by remember { mutableStateOf<InvestmentEntity?>(null) }
     var tradingInv by remember { mutableStateOf<InvestmentEntity?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
+    var expandedInvId by remember { mutableStateOf<String?>(null) }
+
+    val totalIsGain = snap.totalInvestmentPnL >= 0.0
+    val totalPnlSign = if (totalIsGain) "+" else ""
+    val totalRoiSign = if (snap.totalInvestmentRoiPercent >= 0.0) "+" else ""
 
     LazyColumn(
         modifier = modifier
@@ -56,72 +67,131 @@ fun InvestmentsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Portfolio Summary Card
+        // Total Portfolio Value Card
         item {
             LedgerlyCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Portfolio value", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
-                                Text(
-                                    "Manual prices",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Total portfolio value",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Spacer(Modifier.height(4.dp))
-                        Text(Formatters.formatMoney(snap.totalInvestmentValue, currency), style = MonoTextStyles.heroAmount)
+                        Text(
+                            text = Formatters.formatMoney(snap.totalInvestmentValue, currency),
+                            style = MonoTextStyles.heroAmount,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    Button(
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.testTag("add_investment_button")
+                    Surface(
+                        color = if (snap.totalInvestmentRoiPercent >= 0.0) MaterialTheme.colorScheme.primaryContainer else financeColors.expenseBg,
+                        shape = CircleShape
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (snap.totalInvestmentRoiPercent >= 0.0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                                contentDescription = null,
+                                tint = if (snap.totalInvestmentRoiPercent >= 0.0) MaterialTheme.colorScheme.onPrimaryContainer else financeColors.expense,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "$totalRoiSign${"%.1f".format(snap.totalInvestmentRoiPercent)}%",
+                                style = MonoTextStyles.smallNumber,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (snap.totalInvestmentRoiPercent >= 0.0) MaterialTheme.colorScheme.onPrimaryContainer else financeColors.expense
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
+                HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
+                Spacer(Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
-                        Text("Total Invested", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(Formatters.formatMoney(snap.totalInvested, currency), style = MonoTextStyles.rowAmount)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Invested capital",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = Formatters.formatMoney(snap.totalInvested, currency),
+                            style = MonoTextStyles.kpiAmount,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Profit / Loss", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val pnlColor = if (snap.totalInvestmentPnL >= 0) financeColors.income else financeColors.expense
-                        val sign = if (snap.totalInvestmentPnL >= 0) "+" else ""
-                        Text("$sign${Formatters.formatMoney(snap.totalInvestmentPnL, currency)}", style = MonoTextStyles.rowAmount, color = pnlColor)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = "Total gain",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "$totalPnlSign${Formatters.formatMoney(snap.totalInvestmentPnL, currency)}",
+                            style = MonoTextStyles.kpiAmount,
+                            color = if (totalIsGain) financeColors.income else financeColors.expense,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("ROI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val roiColor = if (snap.totalInvestmentRoiPercent >= 0) financeColors.income else financeColors.expense
-                        val sign = if (snap.totalInvestmentRoiPercent >= 0) "+" else ""
-                        Text("$sign${"%.1f".format(snap.totalInvestmentRoiPercent)}%", style = MonoTextStyles.rowAmount, color = roiColor)
-                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = { showAddDialog = true },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("add_investment_button")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Holding", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
-        // Investment Allocation Chart
+        // Asset Allocation Donut Card
         if (snap.assetAllocation.isNotEmpty()) {
             item {
+                val classCount = snap.assetAllocation.size
                 LedgerlyCard {
-                    SectionHeader(
-                        title = "Asset Allocation",
-                        subtitle = "Distribution by investment class"
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Asset allocation",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "$classCount ${if (classCount == 1) "asset class" else "asset classes"}",
+                            style = MonoTextStyles.smallNumber,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     InteractiveDonutChart(
                         slices = assetSlices,
@@ -138,102 +208,235 @@ fun InvestmentsScreen(
                     icon = Icons.Default.CandlestickChart,
                     title = "No investments tracked yet",
                     description = "Add Stocks, Mutual Funds, ETFs, Gold, Bonds, Fixed Deposits, or Crypto and update values manually anytime.",
-                    actionLabel = "Add Investment",
+                    actionLabel = "Add Holding",
                     onAction = { showAddDialog = true }
                 )
             }
         } else {
-            items(state.investments, key = { it.id }) { inv ->
-                val isGain = inv.profitLoss >= 0
-                val pnlColor = if (isGain) financeColors.income else financeColors.expense
-                val sign = if (isGain) "+" else ""
-                val logs = remember(state.investmentLogs, inv.id) {
-                    state.investmentLogs.filter { it.investmentId == inv.id }.take(3)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Holdings",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${state.investments.size} ${if (state.investments.size == 1) "position" else "positions"}",
+                        style = MonoTextStyles.smallNumber,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
 
-                LedgerlyCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
+            item {
+                LedgerlyCard(contentPadding = PaddingValues(0.dp)) {
+                    state.investments.forEachIndexed { index, inv ->
+                        val isGain = inv.profitLoss >= 0
+                        val pnlColor = if (isGain) financeColors.income else financeColors.expense
+                        val sign = if (isGain) "+" else ""
+                        val isExpanded = expandedInvId == inv.id
+                        var menuExpanded by remember { mutableStateOf(false) }
+                        val logs = remember(state.investmentLogs, inv.id) {
+                            state.investmentLogs.filter { it.investmentId == inv.id }.take(3)
+                        }
+
+                        Column(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .clickable { expandedInvId = if (isExpanded) null else inv.id }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
-                            Icon(iconForInvestmentType(inv.investmentType), contentDescription = inv.name, tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(inv.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "${inv.investmentType.label} • ${"%.2f".format(inv.units)} units",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { pendingDeleteId = inv.id }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete investment", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Invested", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(Formatters.formatCompactMoney(inv.totalInvested, currency), style = MonoTextStyles.smallNumber)
-                            Text("Avg ${Formatters.formatMoney(inv.purchasePrice, currency, true)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Current Value", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(Formatters.formatCompactMoney(inv.currentValue, currency), style = MonoTextStyles.rowAmount)
-                            Text("Manual ${Formatters.formatMoney(inv.currentUnitPrice, currency, true)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("P&L / ROI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("$sign${Formatters.formatCompactMoney(inv.profitLoss, currency)}", style = MonoTextStyles.smallNumber, color = pnlColor, fontWeight = FontWeight.Bold)
-                            Text("$sign${"%.1f".format(inv.roiPercent)}%", style = MaterialTheme.typography.labelSmall, color = pnlColor)
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { updatingValueInv = inv },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Update Price")
-                        }
-                        FilledTonalButton(
-                            onClick = { tradingInv = inv },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Buy / Sell")
-                        }
-                    }
-
-                    if (logs.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(Modifier.height(6.dp))
-                        Text("History", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        logs.forEach { log ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    "${Formatters.formatShortDate(log.dateMillis)} • ${log.action.label} (${"%.2f".format(log.units)}u)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(Formatters.formatCompactMoney(log.totalAmount, currency), style = MonoTextStyles.smallNumber)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = iconForInvestmentType(inv.investmentType),
+                                        contentDescription = inv.name,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = inv.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${inv.investmentType.label} · ${"%.2f".format(inv.units)} units",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = Formatters.formatMoney(inv.currentValue, currency),
+                                        style = MonoTextStyles.rowAmount,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "$sign${"%.1f".format(inv.roiPercent)}% ($sign${Formatters.formatCompactMoney(inv.profitLoss, currency)})",
+                                        style = MonoTextStyles.smallNumber,
+                                        color = pnlColor
+                                    )
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { menuExpanded = true },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.MoreVert,
+                                            contentDescription = "Holding actions",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Update Market Price") },
+                                            leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                updatingValueInv = inv
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Buy / Sell Trade") },
+                                            leadingIcon = { Icon(Icons.Default.SwapHoriz, null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                tradingInv = inv
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Delete Holding", color = MaterialTheme.colorScheme.error) },
+                                            leadingIcon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                pendingDeleteId = inv.id
+                                            }
+                                        )
+                                    }
+                                }
                             }
+
+                            AnimatedVisibility(visible = isExpanded) {
+                                Column(modifier = Modifier.padding(top = 12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column {
+                                            Text("Invested", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(Formatters.formatCompactMoney(inv.totalInvested, currency), style = MonoTextStyles.smallNumber)
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("Avg buy", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(Formatters.formatMoney(inv.purchasePrice, currency, true), style = MonoTextStyles.smallNumber)
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text("Manual price", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(Formatters.formatMoney(inv.currentUnitPrice, currency, true), style = MonoTextStyles.smallNumber)
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { updatingValueInv = inv },
+                                            shape = CircleShape,
+                                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Update Price", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { tradingInv = inv },
+                                            shape = CircleShape,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Buy / Sell", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        IconButton(
+                                            onClick = { pendingDeleteId = inv.id },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "Delete investment",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+
+                                    if (logs.isNotEmpty()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = "Recent trades",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        logs.forEach { log ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 2.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = "${Formatters.formatShortDate(log.dateMillis)} · ${log.action.label} (${"%.2f".format(log.units)}u)",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = Formatters.formatCompactMoney(log.totalAmount, currency),
+                                                    style = MonoTextStyles.smallNumber
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (index < state.investments.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.7.dp,
+                                color = financeColors.cardBorder,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,11 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.Formatters
 import com.example.ui.LedgerlyUiState
 import com.example.ui.components.*
+import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
 import java.util.UUID
 
@@ -33,6 +36,7 @@ fun CategoriesScreen(
     modifier: Modifier = Modifier
 ) {
     val currency = state.settings.currencyCode
+    val financeColors = LocalFinanceColors.current
     var typeTab by remember { mutableStateOf(CategoryType.EXPENSE) }
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -41,76 +45,163 @@ fun CategoriesScreen(
     val filtered = remember(state.categories, typeTab) {
         state.categories.filter { it.categoryType == typeTab }
     }
+    val expenseCount = remember(state.categories) { state.categories.count { it.categoryType == CategoryType.EXPENSE } }
+    val incomeCount = remember(state.categories) { state.categories.count { it.categoryType == CategoryType.INCOME } }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("categories_screen"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                    CategoryType.entries.forEachIndexed { idx, ct ->
-                        SegmentedButton(
-                            selected = typeTab == ct,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryType.entries.forEach { ct ->
+                        val selected = typeTab == ct
+                        val count = if (ct == CategoryType.EXPENSE) expenseCount else incomeCount
+                        Surface(
                             onClick = { typeTab = ct },
-                            shape = SegmentedButtonDefaults.itemShape(idx, CategoryType.entries.size)
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            border = if (selected) null else BorderStroke(0.8.dp, financeColors.cardBorder)
                         ) {
-                            Text("${ct.label} (${state.categories.count { it.categoryType == ct }})")
+                            Text(
+                                text = "${ct.label} ($count)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
                         }
                     }
                 }
-                FilledTonalIconButton(
+
+                Button(
                     onClick = { editingCategory = null; showEditor = true },
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier.testTag("add_category_button")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add category")
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("New", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
-        items(filtered, key = { it.id }) { cat ->
-            val (totalAmt, txCount) = state.snapshot.categoryTotals[cat.id] ?: (0.0 to 0)
-            LedgerlyCard(contentPadding = PaddingValues(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CategoryIconBadge(iconKey = cat.iconKey, colorHex = cat.colorHex, sizeDp = 42)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(cat.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "$txCount transactions • ${Formatters.formatMoney(totalAmt, currency)}",
-                            style = MonoTextStyles.smallNumber,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { editingCategory = cat; showEditor = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit category", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { pendingDeleteId = cat.id }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete category", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    }
+        if (filtered.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Default.Category,
+                    title = "No ${typeTab.label.lowercase()} categories",
+                    description = "Create custom categories and subcategories to keep your ledger organized.",
+                    actionLabel = "Add Category",
+                    onAction = { editingCategory = null; showEditor = true }
+                )
+            }
+        } else {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${typeTab.label} categories",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${filtered.size} ${if (filtered.size == 1) "item" else "items"}",
+                        style = MonoTextStyles.smallNumber,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (cat.subcategories.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(cat.subcategories) { sub ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(8.dp)
+            }
+
+            item {
+                LedgerlyCard(contentPadding = PaddingValues(0.dp)) {
+                    filtered.forEachIndexed { index, cat ->
+                        val (totalAmt, txCount) = state.snapshot.categoryTotals[cat.id] ?: (0.0 to 0)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    sub,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                                CategoryIconBadge(iconKey = cat.iconKey, colorHex = cat.colorHex, sizeDp = 40)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "$txCount transactions · ${Formatters.formatMoney(totalAmt, currency)}",
+                                        style = MonoTextStyles.smallNumber,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { editingCategory = cat; showEditor = true },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = "Edit category",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { pendingDeleteId = cat.id },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "Delete category",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
+                            if (cat.subcategories.isNotEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(cat.subcategories) { sub ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = CircleShape
+                                        ) {
+                                            Text(
+                                                text = sub,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (index < filtered.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.7.dp,
+                                color = financeColors.cardBorder,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
                         }
                     }
                 }
@@ -147,7 +238,7 @@ private fun CategoryEditorDialog(
     var name by remember { mutableStateOf(editing?.name.orEmpty()) }
     var type by remember { mutableStateOf(editing?.categoryType ?: defaultType) }
     var iconKey by remember { mutableStateOf(editing?.iconKey ?: "category") }
-    var colorHex by remember { mutableLongStateOf(editing?.colorHex ?: 0xFF057A55) }
+    var colorHex by remember { mutableLongStateOf(editing?.colorHex ?: 0xFF0C5E44) }
     var subsCsv by remember { mutableStateOf(editing?.subcategoriesCsv.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 

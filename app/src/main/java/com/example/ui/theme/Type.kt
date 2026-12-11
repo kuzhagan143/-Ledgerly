@@ -22,6 +22,8 @@ val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
+val EditorialSerif = FontFamily.Serif
+
 val LedgerlyTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = PlusJakartaSans,
@@ -103,35 +105,58 @@ val LedgerlyTypography = Typography(
     )
 )
 
+val WarmLinenTypography = LedgerlyTypography.copy(
+    displaySmall = LedgerlyTypography.displaySmall.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.4).sp
+    ),
+    headlineMedium = LedgerlyTypography.headlineMedium.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.25).sp
+    ),
+    headlineSmall = LedgerlyTypography.headlineSmall.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp
+    ),
+    titleLarge = LedgerlyTypography.titleLarge.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.1).sp
+    )
+)
+
 object MonoTextStyles {
     val heroAmount = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Bold,
         fontSize = 30.sp,
         lineHeight = 36.sp,
-        letterSpacing = (-0.8).sp,
+        letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     )
     val kpiAmount = TextStyle(
         fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 22.sp,
-        letterSpacing = (-0.3).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     )
     val rowAmount = TextStyle(
         fontFamily = JetBrainsMono,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
         fontFeatureSettings = "tnum"
     )
     val smallNumber = TextStyle(
         fontFamily = JetBrainsMono,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontFeatureSettings = "tnum"
     )
 }

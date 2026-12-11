@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,6 +20,7 @@ class PreferencesStore(private val context: Context) {
         val DATE_FORMAT = stringPreferencesKey("date_format")
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_PALETTE = stringPreferencesKey("theme_palette")
         val OVER_BUDGET_ALERTS = booleanPreferencesKey("over_budget_alerts")
         val BILL_REMINDERS = booleanPreferencesKey("bill_reminders")
         val GOAL_MILESTONES = booleanPreferencesKey("goal_milestones")
@@ -27,10 +29,10 @@ class PreferencesStore(private val context: Context) {
         val IS_SIGNED_IN = booleanPreferencesKey("is_signed_in")
     }
 
-    val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
+    private fun readUserSettings(prefs: Preferences): UserSettings {
         val storedName = prefs[Keys.USER_NAME]
         val storedEmail = prefs[Keys.USER_EMAIL]
-        UserSettings(
+        return UserSettings(
             userName = if (storedName.isNullOrBlank() || storedName == "Aarav Sharma") "My Profile" else storedName,
             userEmail = if (storedEmail == "aarav.sharma@ledgerly.app") "" else (storedEmail ?: ""),
             profilePhotoUri = prefs[Keys.PHOTO_URI] ?: "",
@@ -39,6 +41,8 @@ class PreferencesStore(private val context: Context) {
             language = prefs[Keys.LANGUAGE] ?: "English (India)",
             themeMode = ThemePreference.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
                 ?: ThemePreference.LIGHT,
+            themePalette = AppThemePalette.entries.firstOrNull { it.name == prefs[Keys.THEME_PALETTE] }
+                ?: AppThemePalette.FOREST_PAPER,
             overBudgetAlerts = prefs[Keys.OVER_BUDGET_ALERTS] ?: true,
             billReminders = prefs[Keys.BILL_REMINDERS] ?: true,
             goalMilestones = prefs[Keys.GOAL_MILESTONES] ?: true,
@@ -48,27 +52,11 @@ class PreferencesStore(private val context: Context) {
         )
     }
 
+    val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map(::readUserSettings)
+
     suspend fun updateSettings(transform: (UserSettings) -> UserSettings) {
         context.settingsDataStore.edit { prefs ->
-            val storedName = prefs[Keys.USER_NAME]
-            val storedEmail = prefs[Keys.USER_EMAIL]
-            val current = UserSettings(
-                userName = if (storedName.isNullOrBlank() || storedName == "Aarav Sharma") "My Profile" else storedName,
-                userEmail = if (storedEmail == "aarav.sharma@ledgerly.app") "" else (storedEmail ?: ""),
-                profilePhotoUri = prefs[Keys.PHOTO_URI] ?: "",
-                currencyCode = prefs[Keys.CURRENCY_CODE] ?: "INR",
-                dateFormat = prefs[Keys.DATE_FORMAT] ?: "DD/MM/YYYY",
-                language = prefs[Keys.LANGUAGE] ?: "English (India)",
-                themeMode = ThemePreference.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
-                    ?: ThemePreference.LIGHT,
-                overBudgetAlerts = prefs[Keys.OVER_BUDGET_ALERTS] ?: true,
-                billReminders = prefs[Keys.BILL_REMINDERS] ?: true,
-                goalMilestones = prefs[Keys.GOAL_MILESTONES] ?: true,
-                pinEnabled = prefs[Keys.PIN_ENABLED] ?: false,
-                pinCode = prefs[Keys.PIN_CODE] ?: "",
-                isSignedIn = prefs[Keys.IS_SIGNED_IN] ?: true
-            )
-            val updated = transform(current)
+            val updated = transform(readUserSettings(prefs))
             prefs[Keys.USER_NAME] = updated.userName
             prefs[Keys.USER_EMAIL] = updated.userEmail
             prefs[Keys.PHOTO_URI] = updated.profilePhotoUri
@@ -76,6 +64,7 @@ class PreferencesStore(private val context: Context) {
             prefs[Keys.DATE_FORMAT] = updated.dateFormat
             prefs[Keys.LANGUAGE] = updated.language
             prefs[Keys.THEME_MODE] = updated.themeMode.name
+            prefs[Keys.THEME_PALETTE] = updated.themePalette.name
             prefs[Keys.OVER_BUDGET_ALERTS] = updated.overBudgetAlerts
             prefs[Keys.BILL_REMINDERS] = updated.billReminders
             prefs[Keys.GOAL_MILESTONES] = updated.goalMilestones

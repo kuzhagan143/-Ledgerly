@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -11,9 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.FinancialCalculator
@@ -40,7 +44,9 @@ fun DebtsScreen(
     var payingDebt by remember { mutableStateOf<DebtEntity?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
 
-    val totalMonthlyEmi = state.debts.filter { it.outstandingBalance > 0 }.sumOf { it.monthlyEmi }
+    val activeDebtsCount = remember(state.debts) { state.debts.count { it.outstandingBalance > 0.01 } }
+    val totalMonthlyEmi = remember(state.debts) { state.debts.filter { it.outstandingBalance > 0.01 }.sumOf { it.monthlyEmi } }
+    val totalLent = 0.0
 
     LazyColumn(
         modifier = modifier
@@ -49,41 +55,123 @@ fun DebtsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Total Owed vs Lent Summary Pair
         item {
-            LedgerlyCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text("Total outstanding debt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LedgerlyCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Total owed",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(financeColors.expenseBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowUpward,
+                                    contentDescription = "Total owed",
+                                    tint = financeColors.expense,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = Formatters.formatMoney(snap.totalOutstandingDebt, currency),
+                            style = MonoTextStyles.kpiAmount,
+                            color = if (snap.totalOutstandingDebt > 0.01) financeColors.expense else financeColors.income,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            Formatters.formatMoney(snap.totalOutstandingDebt, currency),
-                            style = MonoTextStyles.heroAmount,
-                            color = if (snap.totalOutstandingDebt > 0) financeColors.expense else financeColors.income
+                            text = "$activeDebtsCount active · ${snap.debtRepaidPercent.toInt()}% repaid",
+                            style = MonoTextStyles.smallNumber,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    LedgerlyCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Total lent",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(financeColors.incomeBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowDownward,
+                                    contentDescription = "Total lent",
+                                    tint = financeColors.income,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
                         Text(
-                            "Monthly EMIs: ${Formatters.formatMoney(totalMonthlyEmi, currency)} • ${snap.debtRepaidPercent.toInt()}% repaid",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = Formatters.formatMoney(totalLent, currency),
+                            style = MonoTextStyles.kpiAmount,
+                            color = financeColors.income,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Receivables",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Button(
-                        onClick = { editingDebt = null; showDebtEditor = true },
-                        modifier = Modifier.testTag("add_debt_button")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Debt")
-                    }
                 }
-                Spacer(Modifier.height(12.dp))
-                AnimatedFinanceProgressBar(
-                    progress = (snap.debtRepaidPercent / 100.0).toFloat(),
-                    color = financeColors.income
-                )
+
+                Button(
+                    onClick = { editingDebt = null; showDebtEditor = true },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("add_debt_button")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Debt", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
 
@@ -98,6 +186,27 @@ fun DebtsScreen(
                 )
             }
         } else {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Loans & EMIs",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${Formatters.formatMoney(totalMonthlyEmi, currency)} / mo",
+                        style = MonoTextStyles.smallNumber,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             items(state.debts, key = { it.id }) { debt ->
                 val repaid = (debt.originalAmount - debt.outstandingBalance).coerceAtLeast(0.0)
                 val progress = if (debt.originalAmount > 0.0) (repaid / debt.originalAmount).coerceIn(0.0, 1.0) else 1.0
@@ -108,90 +217,184 @@ fun DebtsScreen(
                 }
 
                 LedgerlyCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CategoryIconBadge(iconKey = "account_balance", colorHex = if (isPaidOff) 0xFF057A55 else 0xFFE11D48, sizeDp = 42)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isPaidOff) financeColors.incomeBg else financeColors.expenseBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isPaidOff) Icons.Default.CreditScore else Icons.Default.AccountBalance,
+                                contentDescription = debt.name,
+                                tint = if (isPaidOff) financeColors.income else financeColors.expense,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(debt.name, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = debt.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 if (isPaidOff) {
-                                    Surface(color = financeColors.incomeBg, shape = RoundedCornerShape(6.dp)) {
-                                        Text("PAID OFF", style = MaterialTheme.typography.labelSmall, color = financeColors.income, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    Surface(color = financeColors.incomeBg, shape = CircleShape) {
+                                        Text(
+                                            text = "Paid off",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = financeColors.income,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
                             }
                             Text(
-                                "${debt.lender} • ${"%.2f".format(debt.interestRate)}% APR",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "${"%.2f".format(debt.interestRate)}% p.a. · ${if (isPaidOff) "Settled" else "$remainingEmis mo remaining"}",
+                                style = MonoTextStyles.smallNumber,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = { editingDebt = debt; showDebtEditor = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit debt", modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { pendingDeleteId = debt.id }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete debt", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Outstanding", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(Formatters.formatMoney(debt.outstandingBalance, currency), style = MonoTextStyles.kpiAmount, color = financeColors.expense)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Monthly EMI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(Formatters.formatMoney(debt.monthlyEmi, currency), style = MonoTextStyles.rowAmount)
-                        }
+                        Spacer(Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Installments Left", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(if (isPaidOff) "0" else "$remainingEmis mo", style = MonoTextStyles.rowAmount)
+                            Text(
+                                text = Formatters.formatMoney(debt.outstandingBalance, currency),
+                                style = MonoTextStyles.rowAmount,
+                                color = if (isPaidOff) financeColors.income else financeColors.expense
+                            )
+                            Text(
+                                text = "of ${Formatters.formatCompactMoney(debt.originalAmount, currency)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    AnimatedFinanceProgressBar(progress = progress.toFloat(), color = financeColors.income)
+                    AnimatedFinanceProgressBar(
+                        progress = progress.toFloat(),
+                        color = financeColors.income
+                    )
                     Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${debt.lender} · ${(progress * 100).toInt()}% repaid",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Ends ${Formatters.formatDate(debt.endDateMillis, state.settings.dateFormat)}",
+                            style = MonoTextStyles.smallNumber,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
+                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "${(progress * 100).toInt()}% paid of ${Formatters.formatCompactMoney(debt.originalAmount, currency)} • Ends ${Formatters.formatDate(debt.endDateMillis, state.settings.dateFormat)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (!isPaidOff) {
-                            FilledTonalButton(onClick = { payingDebt = debt }) {
-                                Text("Pay EMI")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Minimum due",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${Formatters.formatMoney(debt.monthlyEmi, currency)} / mo",
+                                style = MonoTextStyles.rowAmount,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            IconButton(
+                                onClick = { editingDebt = debt; showDebtEditor = true },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Edit debt",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = { pendingDeleteId = debt.id },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Delete debt",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            if (!isPaidOff) {
+                                FilledTonalButton(
+                                    onClick = { payingDebt = debt },
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Log Payment", style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         }
                     }
 
                     if (history.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(Modifier.height(6.dp))
-                        Text("Recent Payments", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider(thickness = 0.7.dp, color = financeColors.cardBorder)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Recent payments",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
                         history.forEach { p ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "${Formatters.formatShortDate(p.dateMillis)} • ${p.note.ifBlank { "EMI Payment" }}",
+                                    text = "${Formatters.formatShortDate(p.dateMillis)} · ${p.note.ifBlank { "EMI Payment" }}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "-${Formatters.formatMoney(p.amount, currency)}",
+                                    text = "-${Formatters.formatMoney(p.amount, currency)}",
                                     style = MonoTextStyles.smallNumber,
                                     color = financeColors.income,
                                     fontWeight = FontWeight.SemiBold

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.domain.Formatters
@@ -27,6 +29,7 @@ import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.MonoTextStyles
 import java.util.Calendar
 import java.util.UUID
+import kotlin.math.abs
 
 @Composable
 fun BudgetScreen(
@@ -74,106 +77,159 @@ fun BudgetScreen(
             .fillMaxSize()
             .testTag("budget_screen"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Period Toggle + Month Navigator
+        // Period Pill Toggle
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    BudgetPeriod.entries.forEachIndexed { idx, p ->
-                        SegmentedButton(
-                            selected = periodTab == p,
-                            onClick = { periodTab = p },
-                            shape = SegmentedButtonDefaults.itemShape(idx, BudgetPeriod.entries.size)
-                        ) {
-                            Text("${p.label} Budgets")
-                        }
-                    }
-                }
-
-                if (periodTab == BudgetPeriod.MONTHLY) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { onSelectMonth(Formatters.previousMonthKey(state.selectedBudgetMonth)) }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
-                        }
-                        Text(
-                            Formatters.formatMonthLabel(state.selectedBudgetMonth),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        IconButton(onClick = { onSelectMonth(nextMonthKey(state.selectedBudgetMonth)) }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
-                        }
-                    }
-                }
-            }
+            CompactFilterPillStrip(
+                items = BudgetPeriod.entries,
+                selectedItem = periodTab,
+                label = { "${it.label} Budgets" },
+                tagForItem = { "budget_period_${it.name.lowercase()}" },
+                onSelect = { periodTab = it }
+            )
         }
 
-        // Overall Budget Summary Card
+        // Monthly Budget Utilization Summary Card
         item {
+            val overallColor = when {
+                overallUtil >= 100.0 -> financeColors.expense
+                overallUtil >= 80.0 -> financeColors.warning
+                else -> financeColors.income
+            }
+            val overallBg = when {
+                overallUtil >= 100.0 -> financeColors.expenseBg
+                overallUtil >= 80.0 -> financeColors.warningBg
+                else -> financeColors.incomeBg
+            }
+            val periodTitle = if (periodTab == BudgetPeriod.MONTHLY) {
+                "${Formatters.formatMonthLabel(state.selectedBudgetMonth)} budget"
+            } else {
+                "$selectedYear budget"
+            }
+
             LedgerlyCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (periodTab == BudgetPeriod.MONTHLY) "Monthly budget utilization" else "Yearly budget ($selectedYear)",
+                            text = periodTitle,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${Formatters.formatMoney(totalSpent, currency)} / ${Formatters.formatMoney(totalLimit, currency)}",
-                            style = MonoTextStyles.kpiAmount
+                            text = "${Formatters.formatMoney(totalSpent, currency)} / ${Formatters.formatMoney(totalLimit, currency)}",
+                            style = MonoTextStyles.kpiAmount,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Button(
-                        onClick = { editingBudget = null; showBudgetDialog = true },
-                        modifier = Modifier.testTag("add_budget_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = overallBg
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("New")
+                        Text(
+                            text = "${overallUtil.toInt()}% used",
+                            style = MonoTextStyles.smallNumber,
+                            fontWeight = FontWeight.SemiBold,
+                            color = overallColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
-                val overallColor = when {
-                    overallUtil > 100.0 -> financeColors.expense
-                    overallUtil >= 80.0 -> financeColors.warning
-                    else -> financeColors.income
-                }
                 AnimatedFinanceProgressBar(
                     progress = (overallUtil / 100.0).toFloat(),
                     color = overallColor
                 )
-                Spacer(Modifier.height(10.dp))
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "${"%.1f".format(overallUtil)}% used",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = overallColor,
-                        fontWeight = FontWeight.Bold
+                        text = if (totalRemaining >= 0) "Remaining allowance" else "Over limit by",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        if (totalRemaining >= 0) "${Formatters.formatMoney(totalRemaining, currency)} remaining"
-                        else "${Formatters.formatMoney(-totalRemaining, currency)} over limit",
-                        style = MonoTextStyles.smallNumber,
+                        text = Formatters.formatMoney(abs(totalRemaining), currency),
+                        style = MonoTextStyles.rowAmount,
                         color = if (totalRemaining >= 0) financeColors.income else financeColors.expense
                     )
                 }
 
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (periodTab == BudgetPeriod.MONTHLY) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { onSelectMonth(Formatters.previousMonthKey(state.selectedBudgetMonth)) },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                        contentDescription = "Previous month",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Text(
+                                    text = Formatters.formatMonthLabel(state.selectedBudgetMonth),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                )
+                                IconButton(
+                                    onClick = { onSelectMonth(nextMonthKey(state.selectedBudgetMonth)) },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Next month",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Annual allocation ($selectedYear)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Button(
+                        onClick = { editingBudget = null; showBudgetDialog = true },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("add_budget_button")
+                    ) {
+                        Text("+ Set Budget")
+                    }
+                }
+
                 if (overCount > 0) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -182,7 +238,12 @@ fun BudgetScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.WarningAmber, contentDescription = null, tint = financeColors.expense, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.WarningAmber,
+                            contentDescription = null,
+                            tint = financeColors.expense,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "$overCount ${if (overCount == 1) "category has" else "categories have"} exceeded the spending limit.",
@@ -195,7 +256,7 @@ fun BudgetScreen(
             }
         }
 
-        // Category Budgets List
+        // Category Limit Cards
         if (visibleBudgets.isEmpty()) {
             item {
                 EmptyStateCard(
@@ -207,6 +268,27 @@ fun BudgetScreen(
                 )
             }
         } else {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Category limits",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${visibleBudgets.size} categories",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             items(visibleBudgets, key = { it.budget.id }) { bs ->
                 val cat = bs.category
                 val barColor = when {
@@ -214,38 +296,96 @@ fun BudgetScreen(
                     bs.utilizationPercent >= 80.0 -> financeColors.warning
                     else -> financeColors.income
                 }
-                LedgerlyCard {
+                val badgeBg = when {
+                    bs.isOverBudget -> financeColors.expenseBg
+                    bs.utilizationPercent >= 80.0 -> financeColors.warningBg
+                    else -> financeColors.incomeBg
+                }
+                var menuExpanded by remember { mutableStateOf(false) }
+
+                LedgerlyCard(
+                    onClick = { editingBudget = bs.budget; showBudgetDialog = true }
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CategoryIconBadge(
                             iconKey = cat?.iconKey ?: "category",
-                            colorHex = cat?.colorHex ?: 0xFF057A55
+                            colorHex = cat?.colorHex ?: 0xFF057A55,
+                            sizeDp = 36
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(cat?.name ?: "Category", style = MaterialTheme.typography.titleMedium)
-                                if (bs.isOverBudget) {
-                                    Surface(color = financeColors.expenseBg, shape = RoundedCornerShape(6.dp)) {
-                                        Text(
-                                            "OVER",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = financeColors.expense,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
                             Text(
-                                "${Formatters.formatMoney(bs.actualSpent, currency)} spent of ${Formatters.formatMoney(bs.budget.limitAmount, currency)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = cat?.name ?: "Category",
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${Formatters.formatMoney(bs.actualSpent, currency)} / ${Formatters.formatMoney(bs.budget.limitAmount, currency)}",
+                                style = MonoTextStyles.smallNumber,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = { editingBudget = bs.budget; showBudgetDialog = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit budget", modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            color = badgeBg,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = if (bs.isOverBudget) {
+                                    "Over budget"
+                                } else {
+                                    "${Formatters.formatCompactMoney(bs.remaining, currency)} left"
+                                },
+                                style = if (bs.isOverBudget) MaterialTheme.typography.labelSmall else MonoTextStyles.smallNumber,
+                                fontWeight = FontWeight.SemiBold,
+                                color = barColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
-                        IconButton(onClick = { pendingDeleteId = bs.budget.id }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete budget", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = "Budget options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit budget") },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        editingBudget = bs.budget
+                                        showBudgetDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete budget", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        pendingDeleteId = bs.budget.id
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -258,18 +398,23 @@ fun BudgetScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "${bs.utilizationPercent.toInt()}% utilized",
-                            style = MonoTextStyles.smallNumber,
-                            color = barColor
+                            text = when {
+                                bs.isOverBudget -> "Exceeded by ${Formatters.formatMoney(-bs.remaining, currency)}"
+                                bs.utilizationPercent >= 80.0 -> "Nearing limit"
+                                else -> "On track"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (bs.isOverBudget) financeColors.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (bs.isOverBudget) FontWeight.Medium else FontWeight.Normal
                         )
                         Text(
-                            if (bs.remaining >= 0) "${Formatters.formatMoney(bs.remaining, currency)} left"
-                            else "${Formatters.formatMoney(-bs.remaining, currency)} over",
+                            text = "${bs.utilizationPercent.toInt()}%",
                             style = MonoTextStyles.smallNumber,
-                            color = if (bs.remaining >= 0) MaterialTheme.colorScheme.onSurfaceVariant else financeColors.expense
+                            color = barColor
                         )
                     }
 
@@ -278,7 +423,7 @@ fun BudgetScreen(
                         val diff = bs.actualSpent - bs.previousMonthSpent
                         val diffSign = if (diff >= 0) "+" else "-"
                         Text(
-                            "vs prev month (${Formatters.formatCompactMoney(bs.previousMonthSpent, currency)}): $diffSign${Formatters.formatCompactMoney(kotlin.math.abs(diff), currency)}",
+                            "vs prev month (${Formatters.formatCompactMoney(bs.previousMonthSpent, currency)}): $diffSign${Formatters.formatCompactMoney(abs(diff), currency)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -292,17 +437,18 @@ fun BudgetScreen(
             item {
                 LedgerlyCard {
                     SectionHeader(
-                        title = "Monthly Budget History",
+                        title = "Monthly budget history",
                         subtitle = "Planned limits vs actual spending"
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        historyByMonth.take(6).forEach { (mk, limit, spent) ->
+                    Spacer(Modifier.height(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        historyByMonth.take(6).forEachIndexed { idx, (mk, limit, spent) ->
                             val ratio = if (limit > 0) (spent / limit).toFloat() else 0f
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(Formatters.formatMonthLabel(mk), style = MaterialTheme.typography.titleSmall)
                                     Text(
@@ -311,10 +457,16 @@ fun BudgetScreen(
                                         color = if (spent > limit) financeColors.expense else financeColors.income
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(6.dp))
                                 AnimatedFinanceProgressBar(
                                     progress = ratio,
                                     color = if (spent > limit) financeColors.expense else financeColors.income
+                                )
+                            }
+                            if (idx < historyByMonth.take(6).lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.7.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
                                 )
                             }
                         }

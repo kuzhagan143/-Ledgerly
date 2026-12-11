@@ -60,8 +60,8 @@ fun IncomeExpenseBarChart(
     modifier: Modifier = Modifier
 ) {
     val financeColors = LocalFinanceColors.current
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val primaryContainer = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
     var selectedIdx by remember(points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
 
     if (points.isEmpty()) return
@@ -77,7 +77,7 @@ fun IncomeExpenseBarChart(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .background(financeColors.surfaceLow)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -134,14 +134,13 @@ fun IncomeExpenseBarChart(
             val barWidth = (groupWidth * 0.28f).coerceIn(8.dp.toPx(), 18.dp.toPx())
             val barGap = 4.dp.toPx()
 
-            // Horizontal dashed-like guidelines
             for (step in 0..3) {
                 val y = chartHeight - (chartHeight * step / 3f)
                 drawLine(
                     color = outlineColor,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx()
+                    strokeWidth = 0.8.dp.toPx()
                 )
             }
 
@@ -229,7 +228,7 @@ fun InteractiveDonutChart(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(160.dp),
+                .height(150.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -248,7 +247,7 @@ fun InteractiveDonutChart(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
-                modifier = Modifier.size(152.dp),
+                modifier = Modifier.size(144.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(
@@ -277,8 +276,8 @@ fun InteractiveDonutChart(
                             }
                         }
                 ) {
-                    val strokePx = 20.dp.toPx()
-                    val inset = strokePx / 2f + 4.dp.toPx()
+                    val strokePx = 16.dp.toPx()
+                    val inset = strokePx / 2f + 5.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     val topLeft = Offset(inset, inset)
 
@@ -296,9 +295,9 @@ fun InteractiveDonutChart(
                     slices.forEach { slice ->
                         val sweep = ((slice.value / totalValue) * 360.0).toFloat().coerceAtLeast(2f)
                         val isSelected = selectedId == null || selectedId == slice.id
-                        val width = if (selectedId == slice.id) strokePx + 5.dp.toPx() else strokePx
+                        val width = if (selectedId == slice.id) 20.dp.toPx() else strokePx
                         drawArc(
-                            color = slice.color.copy(alpha = if (isSelected) 1f else 0.28f),
+                            color = slice.color.copy(alpha = if (isSelected) 1f else 0.25f),
                             startAngle = startAngle,
                             sweepAngle = (sweep - 1.5f).coerceAtLeast(1f),
                             useCenter = false,
@@ -312,7 +311,7 @@ fun InteractiveDonutChart(
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 22.dp)
                 ) {
                     Text(
                         text = selectedSlice?.label ?: totalLabel,
@@ -324,12 +323,13 @@ fun InteractiveDonutChart(
                     Text(
                         text = Formatters.formatCompactMoney(selectedSlice?.value ?: totalValue, currencyCode),
                         style = MonoTextStyles.rowAmount,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
                     if (selectedSlice != null) {
                         Text(
                             text = "${"%.1f".format(selectedSlice.percentage)}%",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MonoTextStyles.smallNumber,
                             color = selectedSlice.color,
                             fontWeight = FontWeight.Bold
                         )
@@ -358,7 +358,7 @@ fun InteractiveDonutChart(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
                                 .background(slice.color)
                         )
@@ -371,11 +371,11 @@ fun InteractiveDonutChart(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "${slice.percentage.toInt()}%",
+                            text = Formatters.formatCompactMoney(slice.value, currencyCode),
                             style = MonoTextStyles.smallNumber,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isSelected) slice.color else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -392,7 +392,7 @@ fun TrendLineChart(
     modifier: Modifier = Modifier
 ) {
     if (points.size < 2) return
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val outlineColor = MaterialTheme.colorScheme.outline
     val surfaceColor = MaterialTheme.colorScheme.surface
     var selectedIdx by remember(points) { mutableIntStateOf(points.lastIndex) }
 
@@ -443,11 +443,12 @@ fun TrendLineChart(
                     val w = size.width - padH * 2
                     val h = size.height - padTop - padBottom
                     val stepX = w / (points.size - 1).coerceAtLeast(1)
-                    val gridStroke = 1.dp.toPx()
-                    val lineStroke = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val gridStroke = 0.8.dp.toPx()
+                    val lineStroke = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     val dotStroke = Stroke(width = 2.dp.toPx())
-                    val dotRadius = 4.dp.toPx()
-                    val selDotRadius = 6.dp.toPx()
+                    val dotRadius = 3.5.dp.toPx()
+                    val selDotRadius = 5.5.dp.toPx()
+                    val selHaloRadius = 10.dp.toPx()
 
                     val coords = points.mapIndexed { idx, pt ->
                         val x = padH + idx * stepX
@@ -474,7 +475,7 @@ fun TrendLineChart(
                     }
 
                     val fillBrush = Brush.verticalGradient(
-                        colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
+                        colors = listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0.01f)),
                         startY = padTop,
                         endY = size.height - padBottom
                     )
@@ -489,6 +490,13 @@ fun TrendLineChart(
 
                         coords.forEachIndexed { idx, pt ->
                             val isSel = idx == selectedIdx
+                            if (isSel) {
+                                drawCircle(
+                                    color = lineColor.copy(alpha = 0.20f),
+                                    radius = selHaloRadius,
+                                    center = pt
+                                )
+                            }
                             val r = if (isSel) selDotRadius else dotRadius
                             drawCircle(
                                 color = if (isSel) lineColor else surfaceColor,
